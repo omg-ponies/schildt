@@ -1,0 +1,15 @@
+# team photos and everything derived from them stay out of git by default
+raw/*
+!raw/.gitkeep
+out/
+ref/*
+!ref/.gitkeep
+models/
+samples/out/
+*-styled.jpg
+*-styled-circle.png
+__pycache__/
+# staff names / photos: this repo is public and serves a website, so these stay local
+manifest.json
+report.md
+mockup/
