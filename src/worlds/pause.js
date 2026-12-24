@@ -10,7 +10,7 @@
 // Dev: ?at=<s> start there, ?wear=<0..1>, ?snow (tape gives out at once), ?ants=<s> (start
 // that far into the snow), ?tape=<n>, ?drawn, ?empty (the 1-in-30 drawn tape with nobody on it).
 import { stage, pointer, loop, governor } from '../kit.js';
-import { leaveSite } from '../exit.js';
+import { leaveSite, slowPage } from '../exit.js';
 
 const T0 = -6, T1 = 8, T_TO = -.45, T_EN = .897;
 const TAPES = 3, FILM_W = 14, FILM_H = 13, FILM_FPS = 12.5;
@@ -303,7 +303,7 @@ void main(){
 const ANTS = NOISE + SNOW + `
 uniform vec2 uRes;
 uniform float uAsp, uS, uTau, uTick, uN, uTw, uOut, uAll, uFr, uAn;
-const float TW = 18., C = 19., LP = 18.;
+const float TW = 8., C = 19., LP = 18.;
 float hi(ivec3 v){
   uvec3 x = uvec3(v); uint h = x.x*1664525u + x.y*22695477u + x.z*1103515245u + 12345u;
   h ^= h>>16; h *= 2246822519u; h ^= h>>13; h *= 3266489917u; h ^= h>>16;
@@ -548,6 +548,7 @@ export async function mount(host, ctx) {
 
   let mode, pos, vel, speed, travel, band, osd, osdT, mT, tau, tick = 0, frame = 0, lastF = 0, shut = false, a;
   const glow = room.slice();
+  let page = null, left = false;
   function reset() {
     mode = 'tape'; pos = q.has('at') ? clamp(+q.get('at'), T0 + .5, T1 - .5) : 0;
     vel = speed = travel = mT = tau = a = 0; band = .34; osd = 1; osdT = 4.5; lastF = Math.round(pos * 50);
@@ -610,16 +611,27 @@ export async function mount(host, ctx) {
       if (snow > .5) target = [.5, .5, .5];
     } else if (mode === 'ants') {
       a += dt;
-      const k2 = sm(39, 45, a), kk = sm(6, 16, a) * (1 - k2), all = sm(38, 39.5, a);
+      const k2 = sm(21.5, 26, a), kk = sm(4, 10.5, a) * (1 - k2), all = sm(20.5, 22, a);
       tau += dt; tick += dt * Math.exp(mix(Math.log(50), Math.log(2.5), kk));
-      flood = sm(45, 46.7, a);
+      flood = sm(26, 27.6, a);
       glx.draw(pAnts, {
         uRes: [sig.w, sig.h], uAsp: ta, uS: Math.exp(Math.log(3) * kk), uTau: tau, uTick: tick, uFr: frame % 512,
-        uN: 1 - sm(.15, .55, kk), uTw: a - 15, uOut: 1 - sm(39.5, 42.5, a), uAll: all, uAn: 1 - sm(1.5, 6, a),
+        uN: 1 - sm(.15, .55, kk), uTw: a - 9.5, uOut: 1 - sm(22, 24.5, a), uAll: all, uAn: 1 - sm(1, 4.5, a),
       }, sig);
-      const g = mix(.5, 1, Math.max(all, sm(15, 37, a) * .5));
+      const g = mix(.5, 1, Math.max(all, sm(9.5, 20, a) * .5));
       target = [g, g, g];
-      if (a > 47.2 && mode === 'ants') { mode = 'white'; if (!leaveSite(q)) reset(); }
+      if (a > 28 && mode === 'ants') {            // all white: a blank page, and something starts to arrive on it
+        mode = 'white';
+        const u = Math.min(devicePixelRatio || 1, 2);
+        page = slowPage(Math.round(innerWidth * u), Math.round(innerHeight * u), u, { white: true });
+        host.append(page.canvas);
+      }
+    } else if (mode === 'white' && page) {
+      page.tick(dt);
+      if (page.done && !left) {
+        left = true;
+        if (!leaveSite(q)) { page.canvas.remove(); page = null; left = false; reset(); }
+      }
     }
     for (let i = 0; i < 3; i++) glow[i] += (target[i] - glow[i]) * Math.min(1, dt * 3);
     glx.draw(pCrt, { uSig: sig.tex, uRes: [s.w, s.h], uTube: tube, uGlow: glow, uFlood: mode === 'white' ? 1 : flood, uScan: 1, uT: frame % 977 });
@@ -628,6 +640,6 @@ export async function mount(host, ctx) {
   return {
     canvas: s.canvas,
     busy: () => mode !== 'tape',      // once the tape has gone, the snow gets to finish
-    dispose() { stop(); ac.abort(); s.lose(); },
+    dispose() { stop(); ac.abort(); if (page) page.canvas.remove(); s.lose(); },
   };
 }

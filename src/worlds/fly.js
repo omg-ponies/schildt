@@ -1,5 +1,6 @@
 // A blank white page. After a while a housefly lands on the inside of the glass, life size.
-// It cannot be swatted. Whatever the visitor presses leaves a fingerprint. Units: millimetres.
+// It cannot be swatted. Whatever the visitor presses leaves a fingerprint, as large as the part of
+// the finger that touched (phones report it), and a smear where it was dragged. Units: millimetres.
 import { stage, pointer, loop } from '../kit.js';
 
 const FS = `
@@ -127,6 +128,7 @@ const REST = [[3.3, 1.9], [3.3, -1.9], [1.0, 3.1], [1.0, -3.1], [-2.3, 2.5], [-2
 const ATT = [[1.85, .5], [1.85, -.5], [1.15, .8], [1.15, -.8], [.45, .7], [.45, -.7]];
 const GROUP = [0, 1, 1, 0, 0, 1];   // alternating tripods
 const R = Math.random;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), fract = x => x - Math.floor(x);
 const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 const hash2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const noise2 = (x, y) => {
@@ -149,38 +151,106 @@ export function mount(host, ctx) {
   const ptr = pointer(ac.signal);
   const q = ctx.params;
   const cssMm = (ctx.small ? 6.3 : 3.78) * (q.has('mag') ? +q.get('mag') : 1);   // CSS pixels in a millimetre, near enough
-  let Wm = 1, Hm = 1, ppm = 1;
+  let Wm = 1, Hm = 1, ppm = 1, span = 1;     // span: how big this glass is next to a desk screen; distances and nerves scale with it
 
   // one pixel of this screen has always been a bit wrong
   let stuck;
   try { stuck = JSON.parse(localStorage.getItem('px1')); } catch (e) {}
   if (!Array.isArray(stuck)) { stuck = [.12 + R() * .76, .12 + R() * .76]; try { localStorage.setItem('px1', JSON.stringify(stuck)); } catch (e) {} }
 
+  // Whoever is pressing has the same few fingers every time: a pattern for the left hand, one
+  // for the right, one for a mouse. They are kept, like the pixel.
+  let fingers;
+  try { fingers = JSON.parse(localStorage.getItem('fp1')); } catch (e) {}
+  if (!Array.isArray(fingers) || fingers.length !== 3) { fingers = [R(), R(), R()]; try { localStorage.setItem('fp1', JSON.stringify(fingers)); } catch (e) {} }
+
   const prints = [];
   function stamp(pr) {
-    const w = Math.ceil(16 * ppm), h = Math.ceil(21 * ppm);
+    if (pr.path) return smear(pr);
+    const sz = Math.ceil((2 * pr.b + 2) * ppm), w = sz, h = sz;
     const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
     const tc = tmp.getContext('2d'), img = tc.createImageData(w, h), d = img.data;
-    const c = Math.cos(pr.rot), sn = Math.sin(pr.rot), n1 = pr.seed * 97;
+    const c = Math.cos(pr.rot), sn = Math.sin(pr.rot), n1 = pr.seed * 97, n2 = pr.blot * 131;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const X = (x - w / 2) / ppm, Y = (y - h / 2) / ppm, u = c * X + sn * Y, v = -sn * X + c * Y;
-      const m0 = 1 - (u / 6.6) ** 2 - (v / 9) ** 2;
+      const m0 = 1 - (u / pr.a) ** 2 - (v / pr.b) ** 2;
       if (m0 <= 0) continue;
+      // ridges belong to the finger, not to the press: the core sits where it sits on that finger
       const dx = u - pr.cx, dy = v - pr.cy;
-      let ph = Math.hypot(dx, Math.min(dy, 0) * 1.15) + .6 * noise2(u * .35 + n1, v * .35) + .22 * noise2(u * 1.3, v * 1.3 + n1);
+      let ph = Math.hypot(dx, Math.min(dy, 0) * 1.15) + .6 * noise2(dx * .35 + n1, dy * .35) + .22 * noise2(dx * 1.3, dy * 1.3 + n1);
       let ridge = .5 + .5 * Math.sin(ph * 13.1);
       ridge = Math.max(0, Math.min(1, (ridge - .25) * 2));
-      const blot = Math.max(0, Math.min(1, (noise2(u * .25 + n1 * 2, v * .25) - .28) * 3.2));
-      const a = (ridge * .058 + .014) * Math.min(1, m0 * 3) * (.3 + .7 * blot) * pr.press;
+      const blot = Math.max(0, Math.min(1, (noise2(u * .25 + n2, v * .25) - .28) * 3.2));
+      const al = (ridge * .058 + .014) * Math.min(1, m0 * 3) * (.3 + .7 * blot) * pr.press;
       const i = (y * w + x) * 4;
       d[i] = 40 + 45 * Math.sin(u * .9 + n1); d[i + 1] = 28; d[i + 2] = 50 + 45 * Math.cos(v * .7 + n1);
-      d[i + 3] = a * 255 + R();
+      d[i + 3] = al * 255 + R();
     }
     tc.putImageData(img, 0, 0);
     octx.drawImage(tmp, Math.round(pr.x * ppm - w / 2), Math.round((Hm - pr.y) * ppm - h / 2));
   }
+  // a finger dragged across the glass: grease pulled out along the way, in the grain of the ridges
+  function smear(sm) {
+    octx.save(); octx.lineCap = 'round'; octx.lineJoin = 'round';
+    for (const l of sm.lines) {
+      octx.beginPath();
+      sm.path.forEach((pt, i) => {
+        const q0 = sm.path[Math.max(0, i - 1)], q1 = sm.path[Math.min(sm.path.length - 1, i + 1)];
+        const tx = q1[0] - q0[0], ty = q1[1] - q0[1], tl = Math.hypot(tx, ty) || 1;
+        const X = (pt[0] - ty / tl * l.off) * ppm, Y = (Hm - pt[1] - tx / tl * l.off) * ppm;
+        i ? octx.lineTo(X, Y) : octx.moveTo(X, Y);
+      });
+      octx.strokeStyle = `rgba(${l.r},30,${l.b},${l.al})`; octx.lineWidth = l.w * ppm; octx.stroke();
+    }
+    octx.restore();
+  }
+
+  // ---- what a press is: where, how much of the finger, which way it lay ----
+  const live = new Map();
+  let touchy = false;
+  function begin(id, cx, cy, rx, ry, ang, force) {
+    live.set(id, { path: [[cx / cssMm, Hm - cy / cssMm]], rx: rx || 0, ry: ry || 0, ang: ang || 0, force: force || 0, len: 0 });
+  }
+  function drag(id, cx, cy, rx, ry, ang, force) {
+    const tr = live.get(id); if (!tr) return;
+    const x = cx / cssMm, y = Hm - cy / cssMm, l = tr.path[tr.path.length - 1], dd = Math.hypot(x - l[0], y - l[1]);
+    if (dd > .8) { tr.path.push([x, y]); tr.len += dd; }
+    if (Math.max(rx || 0, ry || 0) > Math.max(tr.rx, tr.ry)) { tr.rx = rx; tr.ry = ry; tr.ang = ang || 0; }   // the pad spreads as it settles
+    tr.force = Math.max(tr.force, force || 0);
+  }
+  function lift(id) {
+    const tr = live.get(id); if (!tr) return;
+    live.delete(id);
+    const [x, y] = tr.path[tr.path.length - 1], big = Math.max(tr.rx, tr.ry) / cssMm, sml = Math.min(tr.rx, tr.ry) / cssMm;
+    const real = big > .5, oval = real && big - sml > .15 * big;
+    // half-axes in mm: across the finger, along it. A phone that reports a circle gets a finger's proportions.
+    const b = real ? clamp(big * 1.25, 3.2, 12.5) : 7.2 + R() * 2.2;
+    const a = oval ? clamp(sml * 1.25, 2.6, 9.5) : b * (.7 + R() * .08);
+    let rot, side = 2;
+    if (real || touchy) {
+      // no phone says which finger; a thumb comes up from the nearer bottom corner
+      side = x > Wm / 2 ? 1 : 0;
+      const bx = side ? Wm * 1.25 : -Wm * .25, by = -Hm * .25;
+      rot = Math.atan2(x - bx, y - by) + (R() - .5) * .35;
+      if (oval) rot = (tr.ry >= tr.rx ? tr.ang : tr.ang + 90) * Math.PI / 180;
+    } else rot = (R() - .5) * 1.1;
+    const seed = fingers[side], slid = tr.len > 3.5;
+    const press = (tr.force > 0 ? .6 + tr.force * .8 : clamp(.55 + (b - 4) * .09, .5, 1.25)) * (.85 + R() * .3);
+    if (slid) {
+      const lines = [{ off: 0, w: a * 1.7, al: .012 * press, r: 60, b: 70 }];
+      for (let i = 0, n = Math.round(a * 3.2); i < n; i++) {
+        const h = fract(Math.sin((i + 1) * 91.7 + seed * 400) * 43758.5);
+        lines.push({ off: (i / (n - 1) - .5) * a * 1.8, w: .12 + h * .22, al: (.012 + .05 * h * h) * press, r: 40 + 50 * h | 0, b: 50 + 60 * (1 - h) | 0 });
+      }
+      keep({ path: tr.path, lines });
+    }
+    // the whorl is low on the pad, so a light touch with the tip shows only the arches above it
+    keep({ x, y, a, b, rot, seed, blot: R(), cx: (seed - .5) * 1.6, cy: clamp(8.8 - b * .85, .2, 4.5) + (seed * 7 % 1 - .5), press: press * (slid ? .4 : 1) });
+  }
+  function keep(pr) { prints.push(pr); if (prints.length > 80) prints.shift(); stamp(pr); }
   function relayout() {
     Wm = innerWidth / cssMm; Hm = innerHeight / cssMm; ppm = s.w / Wm;
+    span = clamp(Math.min(Wm, Hm) / 190, .32, 1);
     over.width = s.w; over.height = s.h;
     octx.fillStyle = 'rgb(40,255,70)';
     octx.fillRect(Math.round(stuck[0] * s.w), Math.round(stuck[1] * s.h), 1, 1);
@@ -189,7 +259,7 @@ export function mount(host, ctx) {
   relayout();
 
   // ---- the fly ----
-  const F = { st: 'away', timer: q.has('now') ? .6 : 8.5 + R() * 5, p: [0, 0], prev: [0, 0], a: 0, scale: 1, wing: 0, feet: [], start: [], phase: 0, grp: -1, act: { k: 'idle', t: 1 }, glass: 0, pd: 1e3, fin: 0 };
+  const F = { st: 'away', timer: q.has('now') ? .6 : 4 + R() * 4, p: [0, 0], prev: [0, 0], a: 0, scale: 1, wing: 0, feet: [], start: [], phase: 0, grp: -1, act: { k: 'idle', t: 1 }, glass: 0, pd: 1e3, fin: 0 };
   if (q.has('nofly') || (!q.has('now') && R() < .001)) F.timer = Infinity;
   let clock = 0, left = false;
   const endAt = q.has('solo') ? Infinity : 50 + R() * 55;
@@ -199,20 +269,24 @@ export function mount(host, ctx) {
   const mm = () => [ptr.x * Wm, ptr.y * Hm];
 
   function arrive() {
-    const pm = mm();
+    const pm = mm(), clear = Math.min(45, Math.min(Wm, Hm) * .45);
     let L;
     for (let i = 0; i < 30; i++) {
       L = [Wm * (.16 + R() * .68), Hm * (.16 + R() * .68)];
-      if (!ptr.seen || Math.hypot(L[0] - pm[0], L[1] - pm[1]) > 45) break;
+      // grease is interesting: it often comes down beside something the visitor left
+      const pr = prints.length && R() < .55 ? prints[prints.length - 1 - Math.floor(R() * Math.min(prints.length, 6))] : null;
+      if (pr && pr.x !== undefined) L = [clamp(pr.x + (R() - .5) * 14, 8, Wm - 8), clamp(pr.y + (R() - .5) * 14, 8, Hm - 8)];
+      if (!ptr.seen || Math.hypot(L[0] - pm[0], L[1] - pm[1]) > clear) break;
     }
-    const a = R() * 6.283, far = Math.hypot(Wm, Hm) * .75;
-    F.fl = { t: 0, from: [L[0] + Math.cos(a) * far, L[1] + Math.sin(a) * far], to: L, dur: .22 + R() * .08 };
+    const a = R() * 6.283, far = Math.hypot(Wm, Hm) * .62;
+    F.fl = { t: 0, from: [L[0] + Math.cos(a) * far, L[1] + Math.sin(a) * far], to: L, dur: .5 + R() * .3, bend: (R() < .5 ? -1 : 1) * (.12 + R() * .2) * far };
     F.p = F.fl.from.slice(); F.prev = F.p.slice(); F.st = 'in';
   }
   function takeoff(threat) {
     let a = threat ? Math.atan2(-threat[1], -threat[0]) + (R() - .5) * 1.8 : R() * 6.283;
     F.fl = { t: 0, from: F.p.slice(), dir: [Math.cos(a), Math.sin(a)] };
     F.st = 'out'; F.prev = F.p.slice();
+    F.hop = !!threat && R() < .72;        // mostly it only moves: up, round, and down again somewhere else
   }
   function choose() {
     const r = R();
@@ -221,7 +295,7 @@ export function mount(host, ctx) {
       let to = F.a + (R() - .5) * 2.6 * (R() < .5 ? 1 : .3);
       const m = 11;
       if (F.p[0] < m || F.p[0] > Wm - m || F.p[1] < m || F.p[1] > Hm - m) to = Math.atan2(Hm / 2 - F.p[1], Wm / 2 - F.p[0]) + (R() - .5);
-      const walk = { k: 'walk', left: 3 + R() * R() * 34, v: 45 + R() * 50 };
+      const walk = { k: 'walk', left: (3 + R() * R() * 34) * span, v: (45 + R() * 50) * (.55 + .45 * span) };
       F.act = Math.abs(angDiff(to, F.a)) > .15 ? { k: 'turn', to, w: 16 + R() * 10, then: walk } : walk;
     } else if (r < .62) F.act = { k: 'turn', to: F.a + (R() - .5) * 4, w: 18 + R() * 8 };
     else if (r < .85) F.act = { k: 'groom', t: 1.2 + R() * 2.8 };
@@ -245,10 +319,13 @@ export function mount(host, ctx) {
     F.wing = Math.max(0, F.wing - dt * 5);
     if (R() < dt * .12) F.wing = .22;
     const pm = mm(), dx = pm[0] - F.p[0], dy = pm[1] - F.p[1], d = Math.hypot(dx, dy);
-    if (ptr.seen) {
-      const approach = (F.pd - d) / dt, sp = Math.hypot(ptr.dx * Wm, ptr.dy * Hm) / dt;
+    // a finger is only there while it is down; where it last was means nothing to a fly
+    const there = ptr.seen && (!touchy || ptr.down);
+    if (!there) F.pd = 1e3;
+    if (there) {
+      const approach = F.pd > 900 ? 0 : (F.pd - d) / dt, sp = Math.hypot(ptr.dx * Wm, ptr.dy * Hm) / dt;
       F.pd = d;
-      if (d < 2.4 || (d < 60 && approach > 170) || (d < 28 && sp > 420)) return takeoff([dx, dy]);
+      if (d < (touchy ? 6 : 2.4) || (d < 60 * span && approach > 170) || (d < 28 * span && sp > 420)) return takeoff([dx, dy]);
       if (d < 17 && ptr.idle < 1.5 && F.act.k !== 'turn') {
         const to = Math.atan2(dy, dx);
         if (d < 6 && F.act.k === 'watch' && R() < dt * 2.2) {
@@ -274,11 +351,23 @@ export function mount(host, ctx) {
   addEventListener('pointerdown', e => {
     const x = e.clientX / cssMm, y = Hm - e.clientY / cssMm;
     // gone before the press lands
-    if ((F.st === 'glass') && Math.hypot(x - F.p[0], y - F.p[1]) < 70) takeoff([x - F.p[0], y - F.p[1]]);
-    const pr = { x, y, rot: (R() - .5) * 1.1, cx: (R() - .5) * 2.4, cy: .5 + R() * 3, seed: R(), press: .7 + R() * .5 };
-    prints.push(pr); if (prints.length > 60) prints.shift();
-    stamp(pr);
+    if ((F.st === 'glass') && Math.hypot(x - F.p[0], y - F.p[1]) < 70 * span) takeoff([x - F.p[0], y - F.p[1]]);
+    touchy = e.pointerType === 'touch';
+    if (touchy && hasTouch) return;                      // the touch itself says more; see below
+    begin('p', e.clientX, e.clientY, touchy ? e.width / 2 : 0, touchy ? e.height / 2 : 0, 0, 0);
+    if (!touchy) lift('p');                              // a mouse covers nothing: the mark is there at once
   }, { signal: ac.signal });
+  addEventListener('pointerup', () => lift('p'), { signal: ac.signal });
+  addEventListener('pointercancel', () => lift('p'), { signal: ac.signal });
+  // A phone reports how much of the finger is on the glass, and it grows as the pad settles.
+  // The print is left when the finger lifts, the size of the largest contact it made.
+  const hasTouch = 'ontouchstart' in window;
+  const each = (e, fn) => { for (const t of e.changedTouches) fn(t.identifier, t.clientX, t.clientY, t.radiusX, t.radiusY, t.rotationAngle, t.force); };
+  const opt = { signal: ac.signal, passive: true };
+  addEventListener('touchstart', e => each(e, begin), opt);
+  addEventListener('touchmove', e => each(e, drag), opt);
+  addEventListener('touchend', e => each(e, lift), opt);
+  addEventListener('touchcancel', e => each(e, lift), opt);
 
   const stop = loop((t, dt) => {
     ptr.tick(dt);
@@ -292,7 +381,8 @@ export function mount(host, ctx) {
     } else if (F.st === 'in') {
       const f = F.fl; f.t += dt;
       const k = Math.min(1, f.t / f.dur), e = 1 - Math.pow(1 - k, 3);
-      F.p = [f.from[0] + (f.to[0] - f.from[0]) * e, f.from[1] + (f.to[1] - f.from[1]) * e];
+      const bx = -(f.to[1] - f.from[1]), by = f.to[0] - f.from[0], bl = Math.hypot(bx, by) || 1, bn = Math.sin(e * Math.PI) * f.bend / bl;
+      F.p = [f.from[0] + (f.to[0] - f.from[0]) * e + bx * bn, f.from[1] + (f.to[1] - f.from[1]) * e + by * bn];
       F.scale = 1 + (1 - e) * 1.2; streak = 1;
       if (k >= 1) {
         F.st = 'glass'; F.scale = 1; F.glass = 0; F.wing = .55; F.pd = 1e3;
@@ -305,11 +395,11 @@ export function mount(host, ctx) {
       if (clock > endAt && F.glass > 5 && F.st === 'glass') { F.st = 'final'; F.fin = 0; }
     } else if (F.st === 'out') {
       const f = F.fl; f.t += dt;
-      const dist = 500 * f.t + 20000 * f.t * f.t;
+      const dist = (260 * f.t + 7000 * f.t * f.t) * (.35 + .65 * span);
       F.p = [f.from[0] + f.dir[0] * dist, f.from[1] + f.dir[1] * dist];
       F.scale = 1 + f.t * 5; streak = 1;
-      if (f.t > .4 || F.p[0] < -60 || F.p[0] > Wm + 60 || F.p[1] < -60 || F.p[1] > Hm + 60) {
-        F.st = 'away'; F.timer = 18 + R() * R() * 42;
+      if (f.t > .6 || F.p[0] < -60 || F.p[0] > Wm + 60 || F.p[1] < -60 || F.p[1] > Hm + 60) {
+        F.st = 'away'; F.timer = F.hop ? .35 + R() * 1.2 : 6 + R() * R() * 22;
       }
     } else if (F.st === 'final') {
       // straight at the viewer

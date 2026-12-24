@@ -2,7 +2,7 @@
 // out with scissors and there are other eyes underneath, which watch the visitor. Make them
 // go round ten times and they start cutting. Dev: ?laser (skip the wait), ?turns=N.
 import { pointer, loop } from '../kit.js';
-import { leaveSite } from '../exit.js';
+import { leaveSite, slowPage } from '../exit.js';
 
 const PHOTO = new URL('./kollage.jpg', import.meta.url).href;
 const EYES = [[.368, .372], [.602, .366]];              // eye centres, as fractions of the photograph
@@ -60,7 +60,7 @@ export async function mount(host, ctx) {
   let W, H, u, live, lx, shadow, sx, gcv, gx, GW, GH, cellW, cellH, cells0;
   let eyes, anchor, mid, rot, pupilR;
   let phase, turnAcc, turns, lastAng, charge, laserT, target, lastBurn, dirty, settleIn, auto, gaze;
-  let pieces, sparks, smoke;
+  let pieces, sparks, smoke, page, left;
 
   function build() {
     u = Math.min(devicePixelRatio || 1, 2);
@@ -167,7 +167,7 @@ export async function mount(host, ctx) {
     turnAcc = 0; turns = q.has('turns') ? +q.get('turns') : 0; lastAng = null; charge = 0; laserT = 0;
     target = [W / 2, H * .3]; lastBurn = null; dirty = true; settleIn = 0; auto = null;
     gaze = { x: W * .5, y: H * .4, t: 0 };
-    pieces = []; sparks = []; smoke = [];
+    pieces = []; sparks = []; smoke = []; page = null; left = false;
   }
 
   // ---- cutting ----
@@ -308,7 +308,7 @@ export async function mount(host, ctx) {
       } else lastAng = null;
       if (turns >= TURNS) { phase = 'charge'; charge = 0; }
     } else if (phase === 'charge') {
-      if ((charge += dt / .9) >= 1) { phase = 'laser'; lastBurn = null; laserT = 0; }
+      if ((charge += dt / .9) >= 1) { phase = 'laser'; lastBurn = null; laserT = 0; page = slowPage(W, H, u); }   // what is under the paper has begun to load
     } else if (phase === 'laser') {
       laserT += dt;
       const x = target[0], y = target[1];
@@ -328,12 +328,16 @@ export async function mount(host, ctx) {
           phase = 'fall';
         }
       }
-    } else if (phase === 'fall' && !pieces.length) { phase = 'gone'; finish(); if (phase === 'gone') return; }
+    } else if (phase === 'fall' && !pieces.length) phase = 'gone';
+    if (page) {
+      page.tick(phase === 'gone' ? dt : dt * .5, phase === 'gone' ? 1 : .45);     // it only gets the line to itself once the paper is gone
+      if (page.done && !left) { left = true; finish(); }
+    }
 
     // ---- draw ----
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-over';
-    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    if (page) c.drawImage(page.canvas, 0, 0); else { c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); }
     if (phase !== 'fall' && phase !== 'gone') {
       c.drawImage(shadow, 0, 0, W, H);
       drawEyes(c);

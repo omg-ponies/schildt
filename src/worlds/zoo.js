@@ -109,7 +109,7 @@ export function mount(host, ctx) {
   const tally = createTally(E);
   E.floorAt = x => sediment.ground(x);
   E.cheer = () => { clapAt = E.t + .2; };
-  const cursor = reduce ? null : createCursor(E, overlay);
+  const cursor = reduce || !matchMedia('(any-pointer: fine)').matches ? null : createCursor(E, overlay);   // a phone has no arrow to grow legs
   thuds.push(hamsters.thud);
   thuds.push(() => { if (Math.random() < .6) clapAt = E.t + .5; });
 
