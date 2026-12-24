@@ -1,6 +1,8 @@
 // A drawing sheet: ink on vellum, a section through a building that has no outside.
 // The building is not modelled; it is hashed, one bay of one storey of one slice at a time.
-// Dragging sideways moves the plane the building is cut on. Units: metres.
+// A drag (or the wheel) slides the sheet over the building, which has no edge in any direction.
+// The plane it is cut on creeps forward by itself; two fingers pinching move it by hand.
+// Units: metres. Dev: ?z=<m> starts the cut there.
 import { stage, pointer, loop, governor } from '../kit.js';
 
 // Everything in the building faces the viewer squarely, so a ray along z never needs to march:
@@ -231,24 +233,39 @@ export function mount(host, ctx) {
   const R = Math.random;
   let G = glx.target(s.w, s.h, { float: true, linear: false });
 
-  let cut = R() * 3000, vz = 0, vy = 0;
+  let cut = ctx.params.has('z') ? +ctx.params.get('z') : R() * 3000, vx = 0, vy = 0, fingers = 0, pinch = null, skip = 0;
   const pan = [(R() - .5) * 4000, (R() - .5) * 1200];
   const driftX = (R() < .5 ? -1 : 1) * (.05 + R() * .09), driftZ = .14 + R() * .16;
+
+  // two fingers: the distance between them is how far in the cut is
+  const touch = e => {
+    const n = e.touches.length;
+    if (n !== fingers) { fingers = n; pinch = null; skip = 3; vx = vy = 0; }
+    if (n === 2) {
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      if (pinch !== null) cut += (d - pinch) / Math.min(innerWidth, innerHeight) * 9;
+      pinch = d;
+    }
+  };
+  for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(n, touch, { signal: ac.signal, passive: true });
 
   const stop = loop((t, dt, raw) => {
     ptr.tick(dt);
     if (slow(raw) && s.scale > .55) s.scale *= .82;
     if (s.fit()) { glx.free(G); G = glx.target(s.w, s.h, { float: true, linear: false }); }
     const span = Math.max(25, 12.5 / s.aspect);
-    if (ptr.down) {
-      const dz = -ptr.dx * 15, dy = -ptr.dy * span;
-      cut += dz; pan[1] += dy;
-      vz += (dz / dt - vz) * Math.min(1, dt * 14); vy += (dy / dt - vy) * Math.min(1, dt * 14);
-    } else {
-      cut += vz * dt; pan[1] += vy * dt;
-      const f = Math.exp(-dt * 1.7); vz *= f; vy *= f;
+    if (skip > 0) skip--;
+    else if (ptr.down && fingers < 2) {
+      const dx = -ptr.dx * span * s.aspect, dy = -ptr.dy * span;      // the paper follows the finger
+      pan[0] += dx; pan[1] += dy;
+      vx += (dx / dt - vx) * Math.min(1, dt * 14); vy += (dy / dt - vy) * Math.min(1, dt * 14);
+    } else if (fingers < 2) {
+      pan[0] += vx * dt; pan[1] += vy * dt;
+      const f = Math.exp(-dt * 1.7); vx *= f; vy *= f;
     }
-    cut += ptr.wheel * .012 + driftZ * dt; ptr.wheel = 0;
+    const mpp = span / innerHeight;
+    pan[0] += ptr.wheelX * mpp; pan[1] -= ptr.wheel * mpp; ptr.wheel = ptr.wheelX = 0;
+    cut += driftZ * dt;
     pan[0] += driftX * dt;
     const px = s.w / innerWidth;
     const u = { uRes: [s.w, s.h], uPan: pan, uSpan: span, uT: t, uCut: cut };

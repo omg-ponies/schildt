@@ -27,7 +27,7 @@ export function stage(host, { scale = 1, maxPx = 1600, pixelated = false } = {})
 
 // Pointer state in 0..1 with y up, plus per-frame movement. Call p.tick(dt) once a frame.
 export function pointer(signal) {
-  const p = { x: .5, y: .5, dx: 0, dy: 0, down: false, idle: 1e3, seen: false, presses: 0, wheel: 0 };
+  const p = { x: .5, y: .5, dx: 0, dy: 0, down: false, idle: 1e3, seen: false, presses: 0, wheel: 0, wheelX: 0 };
   let ax = 0, ay = 0, lx = null, ly = null;
   const at = e => {
     const x = e.clientX / innerWidth, y = 1 - e.clientY / innerHeight;
@@ -39,7 +39,7 @@ export function pointer(signal) {
   addEventListener('pointerdown', e => { lx = null; at(e); p.down = true; p.presses++; }, o);
   addEventListener('pointerup', () => { p.down = false; }, o);
   addEventListener('pointercancel', () => { p.down = false; lx = null; }, o);
-  addEventListener('wheel', e => { p.wheel += e.deltaY; }, o);
+  addEventListener('wheel', e => { p.wheel += e.deltaY; p.wheelX += e.deltaX; }, o);
   p.tick = dt => { p.dx = ax; p.dy = ay; ax = ay = 0; p.idle += dt; };
   return p;
 }
