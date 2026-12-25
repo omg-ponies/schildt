@@ -15,6 +15,9 @@ function remember(id) {
   try { localStorage.setItem(KEY, JSON.stringify(s.slice(-40))); } catch (e) {}
 }
 
+// a world marked touch is only ever chosen on a touch screen (it can still be asked for by name)
+const OPEN = WORLDS.filter(w => !w.touch || matchMedia('(pointer: coarse)').matches);
+
 function weighted(list, w) {
   let total = 0;
   const ws = list.map(x => { const k = Math.max(0, w(x)); total += k; return k; });
@@ -27,8 +30,8 @@ function weighted(list, w) {
 // less likely than one never seen; the penalty wears off as other worlds are visited.
 function pick(not) {
   const s = seen();
-  const pool = WORLDS.filter(w => w.id !== not && !w.broken);
-  return weighted(pool.length ? pool : WORLDS, w => {
+  const pool = OPEN.filter(w => w.id !== not && !w.broken);
+  return weighted(pool.length ? pool : OPEN, w => {
     const i = s.lastIndexOf(w.id);
     if (i < 0) return w.weight;
     const age = s.length - 1 - i;
@@ -56,8 +59,8 @@ function plan() {
   } catch (e) {}
   if (!who) return null;
   const r = seeded(hash(who + '|' + day));
-  let pool = WORLDS.filter(w => r() < w.weight);
-  if (pool.length < 3) pool = WORLDS.filter(w => w.weight >= 1);
+  let pool = OPEN.filter(w => r() < w.weight);
+  if (pool.length < 3) pool = OPEN.filter(w => w.weight >= 1);
   const out = [];
   while (pool.length) {
     let total = 0; for (const w of pool) total += w.weight;
