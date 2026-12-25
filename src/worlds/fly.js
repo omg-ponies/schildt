@@ -283,10 +283,10 @@ export function mount(host, ctx) {
   relayout();
 
   // ---- the fly ----
-  const F = { st: 'away', timer: q.has('now') ? .6 : 4 + R() * 4, p: [0, 0], prev: [0, 0], a: 0, scale: 1, wing: 0, feet: [], start: [], phase: 0, grp: -1, act: { k: 'idle', t: 1 }, glass: 0, pd: 1e3, fin: 0, nerves: 0 };
+  const F = { st: 'away', timer: q.has('now') ? .6 : 20 + R() * 35, p: [0, 0], prev: [0, 0], a: 0, scale: 1, wing: 0, feet: [], start: [], phase: 0, grp: -1, act: { k: 'idle', t: 1 }, glass: 0, pd: 1e3, fin: 0, nerves: 0, visit: 12 };
   if (q.has('nofly') || (!q.has('now') && R() < .001)) F.timer = Infinity;
   let clock = 0, left = false;
-  const endAt = q.has('solo') ? Infinity : 50 + R() * 55;
+  const endAt = q.has('solo') ? Infinity : 100 + R() * 50;
   const toWorld = l => { const c = Math.cos(F.a), sn = Math.sin(F.a); return [F.p[0] + c * l[0] - sn * l[1], F.p[1] + sn * l[0] + c * l[1]]; };
   const toLocal = w => { const c = Math.cos(F.a), sn = Math.sin(F.a), x = w[0] - F.p[0], y = w[1] - F.p[1]; return [c * x + sn * y, -sn * x + c * y]; };
   const idle = (k = 1) => ({ k: 'idle', t: .1 - Math.log(1 - R()) * .8 * k });
@@ -332,7 +332,7 @@ export function mount(host, ctx) {
   }
   function choose() {
     const r = R();
-    if (F.glass > 14 && r < .045) return takeoff(null);
+    if (F.glass > F.visit && r < .25) return takeoff(null);
     if (r < .46) {
       let to = F.a + (R() - .5) * 2.6 * (R() < .5 ? 1 : .3);
       const m = 11;
@@ -433,6 +433,7 @@ export function mount(host, ctx) {
         F.p = f.to.slice(); dodge();          // a finger is already where it meant to land
       } else if (k >= 1) {
         F.st = 'glass'; F.scale = 1; F.glass = 0; F.wing = .55; F.pd = 1e3;
+        if (!f.hop) F.visit = 7 + R() * 16;   // a visit is short, and the glass is mostly empty
         F.a = Math.atan2(f.to[1] - f.from[1], f.to[0] - f.from[0]) + (R() - .5) * 2;
         F.feet = REST.map(r => toWorld([r[0] + (R() - .5) * .5, r[1] + (R() - .5) * .5]));
         F.start = F.feet.map(x => x.slice()); F.act = idle(1.4);
@@ -446,7 +447,7 @@ export function mount(host, ctx) {
       F.p = [f.from[0] + f.dir[0] * dist, f.from[1] + f.dir[1] * dist];
       F.scale = 1 + f.t * 5; streak = 1;
       if (f.t > .6 || F.p[0] < -60 || F.p[0] > Wm + 60 || F.p[1] < -60 || F.p[1] > Hm + 60) {
-        F.st = 'away'; F.timer = F.hop ? .35 + R() * 1.2 : 4 + R() * R() * 14; F.nerves = 0;
+        F.st = 'away'; F.timer = F.hop ? .35 + R() * 1.2 : 25 + R() * 55; F.nerves = 0;
       }
     } else if (F.st === 'final') {
       // straight at the viewer
