@@ -19,6 +19,6 @@ document.getElementById('i').href = 'data:image/svg+xml,' + encodeURIComponent(
   "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='75' font-size='80'>" +
   ['☁️', '🚀', '🐊', '🐹', '🦇', '👏', '🌈'][new Date().getDay()] + "</text></svg>");
 </script>
-<script type="module" src="src/director.js"></script>
+<script type="module">import('./src/director.js?v=' + Math.floor(Date.now() / 6e5));</script>
 </body>
 </html>

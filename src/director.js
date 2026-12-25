@@ -1,6 +1,11 @@
 // Chooses which world a visitor is in, for how long, and how they get to the next one.
-import { WORLDS } from './registry.js';
 import { TRANSITIONS } from './transitions.js';
+
+// The host page loads this file with a stamp that changes every ten minutes, and the stamp is
+// handed on to the list of worlds and to each world, so that a browser told to keep scripts
+// for hours still gets what was published last.
+const V = new URL(import.meta.url).search;
+const { WORLDS } = await import('./registry.js' + V);
 
 const q = new URLSearchParams(location.search);
 const KEY = 'seen1';
