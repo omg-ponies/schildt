@@ -109,7 +109,14 @@ export function mount(host, ctx) {
   const tally = createTally(E);
   E.floorAt = x => sediment.ground(x);
   E.cheer = () => { clapAt = E.t + .2; };
-  const cursor = reduce || !matchMedia('(any-pointer: fine)').matches ? null : createCursor(E, overlay);   // a phone has no arrow to grow legs
+  // a phone has no arrow to grow legs: only where the main pointer is a mouse, and never again once a finger has touched
+  let cursor = reduce || !matchMedia('(hover: hover) and (pointer: fine)').matches ? null : createCursor(E, overlay);
+  addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' || !cursor) return;
+    cursor = null;
+    overlay.getContext('2d').clearRect(0, 0, overlay.width, overlay.height);
+    document.documentElement.style.cursor = '';
+  }, { signal: ac.signal });
   thuds.push(hamsters.thud);
   thuds.push(() => { if (Math.random() < .6) clapAt = E.t + .5; });
 

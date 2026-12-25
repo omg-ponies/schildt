@@ -1,6 +1,7 @@
 // A blank white page. After a while a housefly lands on the inside of the glass, life size.
 // It cannot be swatted. Whatever the visitor presses leaves a fingerprint, as large as the part of
 // the finger that touched (phones report it), and a smear where it was dragged. Units: millimetres.
+// Dev: ?now the fly at once, ?nofly, ?mag=<x>, ?probe prints what the device says about each touch.
 import { stage, pointer, loop } from '../kit.js';
 
 const FS = `
@@ -207,12 +208,25 @@ export function mount(host, ctx) {
 
   // ---- what a press is: where, how much of the finger, which way it lay ----
   const live = new Map();
-  let touchy = false;
+  let touchy = false, wide = [0, 0];
+  const range = [1e3, 0, 0];                // smallest and largest contact reported so far, and how many
+  const probe = q.has('probe');
+  let board = null;
+  function say(line) {
+    if (!board) {
+      board = document.createElement('pre');
+      board.style.cssText = 'position:absolute;left:8px;top:8px;margin:0;font:11px/1.35 ui-monospace,Menlo,monospace;color:#333;pointer-events:none;z-index:3';
+      board.textContent = 'held rx ry angle force pointer moves first>largest = print';
+      host.append(board);
+    }
+    board.textContent = [...board.textContent.split('\n'), line].slice(-9).join('\n');
+  }
   function begin(id, cx, cy, rx, ry, ang, force) {
-    live.set(id, { path: [[cx / cssMm, Hm - cy / cssMm]], rx: rx || 0, ry: ry || 0, ang: ang || 0, force: force || 0, len: 0 });
+    live.set(id, { path: [[cx / cssMm, Hm - cy / cssMm]], rx: rx || 0, ry: ry || 0, ang: ang || 0, force: force || 0, len: 0, r0: Math.max(rx || 0, ry || 0), n: 1, pw: 0, ph: 0, t0: performance.now() });
   }
   function drag(id, cx, cy, rx, ry, ang, force) {
     const tr = live.get(id); if (!tr) return;
+    tr.n++;
     const x = cx / cssMm, y = Hm - cy / cssMm, l = tr.path[tr.path.length - 1], dd = Math.hypot(x - l[0], y - l[1]);
     if (dd > .8) { tr.path.push([x, y]); tr.len += dd; }
     if (Math.max(rx || 0, ry || 0) > Math.max(tr.rx, tr.ry)) { tr.rx = rx; tr.ry = ry; tr.ang = ang || 0; }   // the pad spreads as it settles
@@ -224,7 +238,17 @@ export function mount(host, ctx) {
     const [x, y] = tr.path[tr.path.length - 1], big = Math.max(tr.rx, tr.ry) / cssMm, sml = Math.min(tr.rx, tr.ry) / cssMm;
     const real = big > .5, oval = real && big - sml > .15 * big;
     // half-axes in mm: across the finger, along it. A phone that reports a circle gets a finger's proportions.
-    const b = real ? clamp(big * 1.25, 3.2, 12.5) : 7.2 + R() * 2.2;
+    // Some phones report one size whatever touches them. Once that shows, how long the finger stayed
+    // stands in for how much of it came down: a tap is a tip, a rest is the whole pad.
+    const held = (performance.now() - tr.t0) / 1000, hk = clamp((held - .07) / .6, 0, 1);
+    const byTime = clamp(4 + 6.6 * hk * hk * (3 - 2 * hk) + Math.min(1.6, tr.len * .5), 3.6, 12);
+    let b = touchy ? byTime : 7.2 + R() * 2.2;
+    if (real) {
+      range[0] = Math.min(range[0], big); range[1] = Math.max(range[1], big); range[2]++;
+      const same = range[2] >= 3 && range[1] - range[0] < .06 * range[1];
+      b = same ? byTime : clamp(big * 1.25, 3.2, 12.5);
+    }
+    if (probe) say(`${held.toFixed(2)}s ${tr.rx.toFixed(1)} ${tr.ry.toFixed(1)} a${Math.round(tr.ang)} f${tr.force.toFixed(2)} p${tr.pw.toFixed(0)}x${tr.ph.toFixed(0)} n${tr.n} ${tr.r0.toFixed(1)}>${Math.max(tr.rx, tr.ry).toFixed(1)} = ${b.toFixed(1)}mm`);
     const a = oval ? clamp(sml * 1.25, 2.6, 9.5) : b * (.7 + R() * .08);
     let rot, side = 2;
     if (real || touchy) {
@@ -259,7 +283,7 @@ export function mount(host, ctx) {
   relayout();
 
   // ---- the fly ----
-  const F = { st: 'away', timer: q.has('now') ? .6 : 4 + R() * 4, p: [0, 0], prev: [0, 0], a: 0, scale: 1, wing: 0, feet: [], start: [], phase: 0, grp: -1, act: { k: 'idle', t: 1 }, glass: 0, pd: 1e3, fin: 0 };
+  const F = { st: 'away', timer: q.has('now') ? .6 : 4 + R() * 4, p: [0, 0], prev: [0, 0], a: 0, scale: 1, wing: 0, feet: [], start: [], phase: 0, grp: -1, act: { k: 'idle', t: 1 }, glass: 0, pd: 1e3, fin: 0, nerves: 0 };
   if (q.has('nofly') || (!q.has('now') && R() < .001)) F.timer = Infinity;
   let clock = 0, left = false;
   const endAt = q.has('solo') ? Infinity : 50 + R() * 55;
@@ -282,11 +306,29 @@ export function mount(host, ctx) {
     F.fl = { t: 0, from: [L[0] + Math.cos(a) * far, L[1] + Math.sin(a) * far], to: L, dur: .5 + R() * .3, bend: (R() < .5 ? -1 : 1) * (.12 + R() * .2) * far };
     F.p = F.fl.from.slice(); F.prev = F.p.slice(); F.st = 'in';
   }
+  // a short dart to somewhere else on the glass, away from whatever came at it
+  function dodge() {
+    const pm = mm(), clear = Math.min(45, Math.min(Wm, Hm) * .45), m = 9;
+    let L = F.p;
+    for (let i = 0; i < 40; i++) {
+      L = [m + R() * (Wm - 2 * m), m + R() * (Hm - 2 * m)];
+      const far = Math.hypot(L[0] - F.p[0], L[1] - F.p[1]);
+      if (far > 22 && far < 95 && Math.hypot(L[0] - pm[0], L[1] - pm[1]) > clear * (1 - i / 60)) break;
+    }
+    const far = Math.hypot(L[0] - F.p[0], L[1] - F.p[1]);
+    F.fl = { t: 0, from: F.p.slice(), to: L, dur: .2 + far * .0028 + R() * .08, bend: (R() < .5 ? -1 : 1) * (.15 + R() * .25) * far, hop: true };
+    F.prev = F.p.slice(); F.st = 'in';
+  }
   function takeoff(threat) {
+    if (threat) {
+      // it gives ground a few times; pestered, it leaves for a while
+      F.nerves += 1;
+      if (F.nerves < 4.5 + R() * 3 && R() < .9) return dodge();
+    }
     let a = threat ? Math.atan2(-threat[1], -threat[0]) + (R() - .5) * 1.8 : R() * 6.283;
     F.fl = { t: 0, from: F.p.slice(), dir: [Math.cos(a), Math.sin(a)] };
     F.st = 'out'; F.prev = F.p.slice();
-    F.hop = !!threat && R() < .72;        // mostly it only moves: up, round, and down again somewhere else
+    F.hop = !!threat && F.nerves < 6 && R() < .6;
   }
   function choose() {
     const r = R();
@@ -316,6 +358,7 @@ export function mount(host, ctx) {
   }
   function onGlass(dt) {
     F.glass += dt;
+    F.nerves = Math.max(0, F.nerves - dt * .35);
     F.wing = Math.max(0, F.wing - dt * 5);
     if (R() < dt * .12) F.wing = .22;
     const pm = mm(), dx = pm[0] - F.p[0], dy = pm[1] - F.p[1], d = Math.hypot(dx, dy);
@@ -350,10 +393,10 @@ export function mount(host, ctx) {
 
   addEventListener('pointerdown', e => {
     const x = e.clientX / cssMm, y = Hm - e.clientY / cssMm;
-    // gone before the press lands
-    if ((F.st === 'glass') && Math.hypot(x - F.p[0], y - F.p[1]) < 70 * span) takeoff([x - F.p[0], y - F.p[1]]);
     touchy = e.pointerType === 'touch';
-    if (touchy && hasTouch) return;                      // the touch itself says more; see below
+    // gone before the press lands
+    if ((F.st === 'glass') && Math.hypot(x - F.p[0], y - F.p[1]) < (touchy ? 17 : 70 * span)) takeoff([x - F.p[0], y - F.p[1]]);
+    if (touchy && hasTouch) { wide = [e.width || 0, e.height || 0]; return; }     // the touch itself says more; see below
     begin('p', e.clientX, e.clientY, touchy ? e.width / 2 : 0, touchy ? e.height / 2 : 0, 0, 0);
     if (!touchy) lift('p');                              // a mouse covers nothing: the mark is there at once
   }, { signal: ac.signal });
@@ -362,12 +405,14 @@ export function mount(host, ctx) {
   // A phone reports how much of the finger is on the glass, and it grows as the pad settles.
   // The print is left when the finger lifts, the size of the largest contact it made.
   const hasTouch = 'ontouchstart' in window;
+  addEventListener('pointermove', e => { if (e.pointerType === 'touch') wide = [Math.max(wide[0], e.width || 0), Math.max(wide[1], e.height || 0)]; }, { signal: ac.signal, passive: true });
   const each = (e, fn) => { for (const t of e.changedTouches) fn(t.identifier, t.clientX, t.clientY, t.radiusX, t.radiusY, t.rotationAngle, t.force); };
   const opt = { signal: ac.signal, passive: true };
   addEventListener('touchstart', e => each(e, begin), opt);
+  const done = e => { for (const t of e.changedTouches) { const tr = live.get(t.identifier); if (tr) { tr.pw = wide[0]; tr.ph = wide[1]; } } wide = [0, 0]; each(e, lift); };
   addEventListener('touchmove', e => each(e, drag), opt);
-  addEventListener('touchend', e => each(e, lift), opt);
-  addEventListener('touchcancel', e => each(e, lift), opt);
+  addEventListener('touchend', done, opt);
+  addEventListener('touchcancel', done, opt);
 
   const stop = loop((t, dt) => {
     ptr.tick(dt);
@@ -383,8 +428,10 @@ export function mount(host, ctx) {
       const k = Math.min(1, f.t / f.dur), e = 1 - Math.pow(1 - k, 3);
       const bx = -(f.to[1] - f.from[1]), by = f.to[0] - f.from[0], bl = Math.hypot(bx, by) || 1, bn = Math.sin(e * Math.PI) * f.bend / bl;
       F.p = [f.from[0] + (f.to[0] - f.from[0]) * e + bx * bn, f.from[1] + (f.to[1] - f.from[1]) * e + by * bn];
-      F.scale = 1 + (1 - e) * 1.2; streak = 1;
-      if (k >= 1) {
+      F.scale = f.hop ? 1 + Math.sin(k * Math.PI) * .7 : 1 + (1 - e) * 1.2; streak = 1;
+      if (k >= 1 && touchy && ptr.down && Math.hypot(ptr.x * Wm - f.to[0], ptr.y * Hm - f.to[1]) < 14) {
+        F.p = f.to.slice(); dodge();          // a finger is already where it meant to land
+      } else if (k >= 1) {
         F.st = 'glass'; F.scale = 1; F.glass = 0; F.wing = .55; F.pd = 1e3;
         F.a = Math.atan2(f.to[1] - f.from[1], f.to[0] - f.from[0]) + (R() - .5) * 2;
         F.feet = REST.map(r => toWorld([r[0] + (R() - .5) * .5, r[1] + (R() - .5) * .5]));
@@ -399,7 +446,7 @@ export function mount(host, ctx) {
       F.p = [f.from[0] + f.dir[0] * dist, f.from[1] + f.dir[1] * dist];
       F.scale = 1 + f.t * 5; streak = 1;
       if (f.t > .6 || F.p[0] < -60 || F.p[0] > Wm + 60 || F.p[1] < -60 || F.p[1] > Hm + 60) {
-        F.st = 'away'; F.timer = F.hop ? .35 + R() * 1.2 : 6 + R() * R() * 22;
+        F.st = 'away'; F.timer = F.hop ? .35 + R() * 1.2 : 4 + R() * R() * 14; F.nerves = 0;
       }
     } else if (F.st === 'final') {
       // straight at the viewer
