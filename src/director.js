@@ -37,6 +37,50 @@ function pick(not) {
   });
 }
 
+// ---- the day's route ----
+// A visitor has one way in per day and one order after it, so loading the page again shows
+// nothing new: the only way further is to stay. Both come from who they are (a random name
+// kept in this browser) and the date. A rare world is on most days not in the route at all.
+// The entry is never the one they came in by last time. ?shuffle (or ?world=) is the old
+// behaviour, a new draw on every load; a browser that keeps nothing gets that too.
+const loose = q.has('shuffle') || q.has('world');
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function seeded(a) { return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function plan() {
+  const now = new Date(), day = q.get('day1') || `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+  let who, was = null;
+  try {
+    who = localStorage.getItem('who1');
+    if (!who) { who = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('who1', who); }
+    was = JSON.parse(localStorage.getItem('in1'));
+  } catch (e) {}
+  if (!who) return null;
+  const r = seeded(hash(who + '|' + day));
+  let pool = WORLDS.filter(w => r() < w.weight);
+  if (pool.length < 3) pool = WORLDS.filter(w => w.weight >= 1);
+  const out = [];
+  while (pool.length) {
+    let total = 0; for (const w of pool) total += w.weight;
+    let k = r() * total, i = 0;
+    while (i < pool.length - 1 && (k -= pool[i].weight) > 0) i++;
+    out.push(pool.splice(i, 1)[0]);
+  }
+  const before = was && was.d === day ? was.p : was && was.e;
+  if (out.length > 1 && out[0].id === before) out.push(out.shift());
+  try { localStorage.setItem('in1', JSON.stringify({ d: day, e: out[0].id, p: before || null })); } catch (e) {}
+  return out;
+}
+const route = loose ? null : plan();
+let step = 0;
+function onward(not) {
+  if (!route) return pick(not);
+  for (let i = 0; i < route.length; i++) {
+    const w = route[++step % route.length];
+    if (!w.broken && w.id !== not) return w;
+  }
+  return pick(not);
+}
+
 let current = null, busy = false, visible = 0, stay = Infinity;
 
 async function enter(def, how) {
@@ -59,7 +103,7 @@ async function enter(def, how) {
     def.broken = true;
     host.remove();
     busy = false;
-    if (WORLDS.some(w => !w.broken)) return enter(pick(def.id), how);
+    if (WORLDS.some(w => !w.broken)) return enter(onward(def.id), how);
     return;
   }
   remember(def.id);
@@ -82,7 +126,7 @@ async function enter(def, how) {
 function next() {
   if (busy) return;
   const forced = q.get('then');
-  const def = (forced && current.def.id !== forced && WORLDS.find(w => w.id === forced)) || pick(current.def.id);
+  const def = (forced && current.def.id !== forced && WORLDS.find(w => w.id === forced)) || onward(current.def.id);
   const how = q.get('t') || weighted(Object.keys(TRANSITIONS), k => TRANSITIONS[k].weight);
   enter(def, how);
 }
@@ -98,4 +142,4 @@ function tick(now) {
 }
 requestAnimationFrame(tick);
 
-enter(WORLDS.find(w => w.id === q.get('world')) || pick(null));
+enter(WORLDS.find(w => w.id === q.get('world')) || (route ? route[0] : pick(null)));
