@@ -12,5 +12,6 @@ export const WORLDS = [
   { id: 'lamp', name: 'The Lamp and the Colonnade', weight: 1, stay: [130, 280], load: () => import('./worlds/lamp.js') },
   { id: 'kollage', name: 'Kollage', weight: 1.3, stay: [70, 150], load: () => import('./worlds/kollage.js') },
   { id: 'pause', name: 'Pause', weight: 1.2, stay: [80, 170], load: () => import('./worlds/pause.js') },
+  { id: 'kopia', name: 'Kopia', weight: 1, stay: [50, 110], load: () => import('./worlds/kopia.js') },
   { id: 'gif', name: 'The Old Site', weight: 1, stay: [45, 100], load: () => import('./worlds/gif.js') },
 ];
