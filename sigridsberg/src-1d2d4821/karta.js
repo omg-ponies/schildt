@@ -40,7 +40,7 @@ export function visaKarta(ute, har) { // har = [x, y] där man är, ute = scenen
     const b = document.createElement('button'), v = SIDA[h.id] === 'v', [, y] = mitt(h); b.append(text(h.namn, s > 1.4 ? 2 : 1, '#fff6d8')); b.style.top = y * s + 'px'; b.style[v ? 'right' : 'left'] = (v ? V.W - h.x + 1 : h.x + h.w + 1) * s + 'px';
     b.onclick = e => { e.stopPropagation(); const d = h.dorrar[0]?.utanfor || [h.x + 1, h.y + h.h]; ga(...d); }; k.append(b);
   }
-  for (const f of V.objekt.foremal) if ((f.id === 'K01' || f.id === 'K04') && L.kor !== f.id) { const l = L.fordon[f.id], c = ritaFordon(f.id, 2); c.className = 'i ford'; c.style.left = (l ? l[0] / T : f.x + .5) * s + 'px'; c.style.top = (l ? l[1] / T : f.y + .5) * s + 'px'; k.append(c); }
+  for (const f of V.objekt.foremal) if (['K01', 'K02', 'K04'].includes(f.id) && L.kor !== f.id) { const l = L.fordon[f.id], c = ritaFordon(f.id, 2); c.className = 'i ford'; if (f.id === 'K02') { c.style.width = c.style.height = '39px'; c.style.margin = '-24px -19px'; } c.style.left = (l ? l[0] / T : f.x + .5) * s + 'px'; c.style.top = (l ? l[1] / T : f.y + .5) * s + 'px'; k.append(c); }
   const p = document.createElement('i'); p.style.left = (har[0] + .5) * s + 'px'; p.style.top = (har[1] + .5) * s + 'px'; k.append(p);
   k.onclick = e => {
     const r = k.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / s), y = Math.floor((e.clientY - r.top) / s);

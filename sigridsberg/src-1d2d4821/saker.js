@@ -14,14 +14,10 @@ export function rok() { const b = new Bild(12, 12); b.oval(5.5, 5.5, 5.5, 5.5, (
 export function ram() { const b = new Bild(16, 16), c = '#fff6d0'; for (const [x, y] of [[0, 0], [12, 0], [0, 15], [12, 15]]) b.r(x, y, 4, 1, c); for (const [x, y] of [[0, 0], [15, 0], [0, 12], [15, 12]]) b.r(x, y, 1, 4, c); return b.duk(); }
 export function stenbumling(w, h, c, v) { const b = new Bild(w, h); b.oval(w / 2 - .5, h / 2 - .5, w / 2 - 1, h / 2 - 1, (u, q, x, y) => { const l = -u * .4 - q * .7 + (brus(x / 3, y / 3, v) - .5) * .7; return ton(c, l > .35 ? .28 : l > -.1 ? 0 : l > -.45 ? -.2 : -.38); }); return b.kant('#4b4742').duk(); }
 
-export function fordon(namn) {
-  if (namn === 'Svart elbil') {
-    const b = new Bild(80, 36), c = '#23262c'; b.r(5, 15, 70, 14, (i, j) => ton(c, j < 2 ? .22 : j > 11 ? -.4 : .04)); b.r(3, 18, 2, 9, c); b.r(75, 17, 2, 10, c);
-    for (let j = 0; j < 12; j++) b.r(21 - j, 4 + j, 38 + j * 1.6, 1, ton(c, j < 2 ? .28 : 0)); for (let j = 0; j < 8; j++) { b.r(20 - j, 7 + j, 18 + j * .5, 1, '#5f7f90'); b.r(41, 7 + j, 17 + j * 1.2, 1, '#54727f'); } b.r(38, 6, 2, 10, c);
-    b.r(3, 19, 4, 2, '#f3f1df'); b.r(73, 18, 3, 3, '#c23b30'); for (const x of [18, 61]) { b.oval(x, 29, 6, 6, '#14141a'); b.oval(x, 29, 3, 3, '#9aa0a4'); } b.r(34, 18, 4, 1, '#6b7078'); return b.duk();
-  }
-  // timmervagnen. Fyrhjulingen och åkgräsklipparen går att köra och ritas i kora.js
-  const b = new Bild(30, 62); b.r(13, 2, 3, 54, '#8d2f28'); b.r(13, 54, 3, 7, '#5a5d60'); for (const y of [12, 26]) { b.r(1, y, 6, 11, (i, j) => j % 3 ? '#1d1d22' : '#3a3a40'); b.r(23, y, 6, 11, (i, j) => j % 3 ? '#1d1d22' : '#3a3a40'); } for (const y of [8, 24, 40]) { b.r(5, y, 20, 3, '#a33a30'); b.r(4, y - 4, 2, 7, '#a33a30'); b.r(24, y - 4, 2, 7, '#a33a30'); } return b.duk();
+export function elbil() {
+  const b = new Bild(80, 36), c = '#23262c'; b.r(5, 15, 70, 14, (i, j) => ton(c, j < 2 ? .22 : j > 11 ? -.4 : .04)); b.r(3, 18, 2, 9, c); b.r(75, 17, 2, 10, c);
+  for (let j = 0; j < 12; j++) b.r(21 - j, 4 + j, 38 + j * 1.6, 1, ton(c, j < 2 ? .28 : 0)); for (let j = 0; j < 8; j++) { b.r(20 - j, 7 + j, 18 + j * .5, 1, '#5f7f90'); b.r(41, 7 + j, 17 + j * 1.2, 1, '#54727f'); } b.r(38, 6, 2, 10, c);
+  b.r(3, 19, 4, 2, '#f3f1df'); b.r(73, 18, 3, 3, '#c23b30'); for (const x of [18, 61]) { b.oval(x, 29, 6, 6, '#14141a'); b.oval(x, 29, 3, 3, '#9aa0a4'); } b.r(34, 18, 4, 1, '#6b7078'); return b.duk();
 }
 
 // ---- gubben: gul hatt, randig tröja, blå byxor. 16 x 24, tre riktningar, fyra steg ----

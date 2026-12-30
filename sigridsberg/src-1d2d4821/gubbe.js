@@ -11,7 +11,7 @@ export class Gubbe {
     this.sc = sc; this.w = w; this.x = x * T + 8; this.y = y * T + 11; this.rikt = rikt; this.vag = null; this.sen = null; this.gang = 0; this.last = false; this.snabb = false;
     this.skugga = sc.add.image(0, 0, 'skugga').setDepth(-1); this.s = sc.add.sprite(0, 0, 'gubbe', 0).setOrigin(.5, 1);
     const K = Phaser.Input.Keyboard.KeyCodes;
-    this.k = sc.input.keyboard.addKeys({ u: K.UP, n: K.DOWN, v: K.LEFT, h: K.RIGHT, W: K.W, A: K.A, S: K.S, D: K.D, m: K.SPACE, e: K.E }, true);
+    this.k = sc.input.keyboard.addKeys({ u: K.UP, n: K.DOWN, v: K.LEFT, h: K.RIGHT, W: K.W, A: K.A, S: K.S, D: K.D, m: K.SPACE, e: K.E, shift: K.SHIFT }, true);
     sc.input.keyboard.on('keydown', e => {
       if (e.repeat && !/^Arrow|^[wasd]$/i.test(e.key)) return;
       if (e.key === 'Escape' && hud.oppen()) return hud.stang(); if (e.key === 'i') return hud.vaska(); if (e.key === 'm') return hud.karta(); if (hud.oppen()) return;

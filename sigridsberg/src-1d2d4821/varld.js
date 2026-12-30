@@ -28,15 +28,16 @@ function utanFlackar(W, H) {
 }
 // Fordonen ligger inte i hinderlagret, men man går inte rakt igenom dem. lagen = [x, y, vinkel] i pixlar för dem som har flyttats, utom = det man själv kör.
 // Rutan utanför en dörr räknas aldrig som upptagen, så att man alltid kommer ut.
-export function satFordon(lagen, utom) {
+export function fordonsrutor(f, p) {
+  const ut = [], fx = p ? p[0] / T - .5 : f.x, fy = p ? p[1] / T - .5 : f.y, a = p ? p[2] : (f.riktning_grader - 90) * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a), X = Math.round(fx), Y = Math.round(fy);
+  for (let y = Y - 4; y < Y + 5; y++) for (let x = X - 4; x < X + 5; x++) {
+    const u = (x - fx) * dx + (y - fy) * dy, v = (y - fy) * dx - (x - fx) * dy;
+    if (x === X && y === Y || Math.abs(u) <= f.langd_m / 2 - .3 && Math.abs(v) <= f.bredd_m / 2 - .1) ut.push(y * V.W + x);
+  } return ut;
+}
+export function satFordon(lagen, utom) { // utom: ett id eller flera
   const W = V.W, dorr = new Set(V.objekt.hus.flatMap(h => h.dorrar.map(d => d.utanfor[1] * W + d.utanfor[0]))); V.fordon.clear();
-  for (const f of V.objekt.foremal) if (f.typ === 'fordon' && f.id !== utom) {
-    const p = lagen[f.id], fx = p ? p[0] / T - .5 : f.x, fy = p ? p[1] / T - .5 : f.y, a = p ? p[2] : (f.riktning_grader - 90) * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a), X = Math.round(fx), Y = Math.round(fy);
-    for (let y = Y - 4; y < Y + 5; y++) for (let x = X - 4; x < X + 5; x++) {
-      const u = (x - fx) * dx + (y - fy) * dy, v = (y - fy) * dx - (x - fx) * dy;
-      if ((x === X && y === Y || Math.abs(u) <= f.langd_m / 2 - .3 && Math.abs(v) <= f.bredd_m / 2 - .1) && !dorr.has(y * W + x)) V.fordon.set(y * W + x, f.id);
-    }
-  }
+  const bort = [].concat(utom); for (const f of V.objekt.foremal) if (f.typ === 'fordon' && !bort.includes(f.id)) for (const k of fordonsrutor(f, lagen[f.id])) if (!dorr.has(k)) V.fordon.set(k, f.id);
 }
 // Webbversionen har inga planlösningar. Då går man inte in, och man sover vid Huvudhusets dörr.
 export const harInne = h => !!h.planlosningar?.length;

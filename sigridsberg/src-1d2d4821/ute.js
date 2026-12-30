@@ -13,6 +13,7 @@ import { zooma, somna } from './gemensamt.js';
 import { ljud } from './ljud.js';
 import { murlinje, stangsellinje, grindlinje } from './linjer.js';
 import { Fordon, Klipp, FORDON } from './kora.js';
+import { Vagn } from './vagn.js';
 const { GRODOR, FISKAR } = S, NATT = 1e6, SKORSTEN = [['B01', 61, -50], ['B02', 40, 15], ['B03', 97, -58], ['B09', 25, -47]], LYSER = new Set(['B01', 'B02', 'B03']);
 const MOT = { ner: 'upp', upp: 'ner', hoger: 'vanster', vanster: 'hoger' };
 
@@ -88,9 +89,9 @@ export class Ute extends Phaser.Scene {
       if (f.typ === 'elstolpe') this.still(x, y + 1, this.lagg('elstolpe', S.elstolpe), y); if (f.typ === 'gravd_brunn') this.still(x, y + 4, this.lagg('brunn', S.brunn), y);
       if (f.typ === 'natstolpe') { const t = !f.namn.includes('utan'); this.still(x, y + 1, this.lagg('nat' + t, () => S.natstolpe(t)), y); }
       if (f.typ === 'sten') { const st = f.namn.startsWith('stort') ? [20, 18] : f.namn.startsWith('vitt') ? [16, 14] : [12, 9]; this.still(x, y + 2, this.lagg('sten' + f.id, () => S.stenbumling(...st, f.namn.startsWith('vitt') ? '#d9d5ca' : '#938d84', f.x)), y); }
-      if (FORDON[f.id]) this.fordon[f.id] = new Fordon(this, f);
+      if (FORDON[f.id]) this.fordon[f.id] = new Fordon(this, f); else if (f.id === 'K02') this.vagn = new Vagn(this, f);
       else if (f.typ === 'fordon') {
-        b = this.still(x, y, this.lagg('ford-' + f.namn, () => S.fordon(f.namn)), y, .5, .5); if (f.namn === 'Svart elbil') b.setOrigin(.5, .78).setDepth(y); else b.setAngle(f.riktning_grader - 180).setDepth(y + 14);
+        b = this.still(x, y, this.lagg('ford-' + f.namn, () => S.elbil()), y, .5, .5); b.setOrigin(.5, .78).setDepth(y);
         for (const [k, id] of V.fordon) if (id === f.id) this.namn.set(k, f.namn);
       }
     }
@@ -133,7 +134,12 @@ export class Ute extends Phaser.Scene {
   }
   klivPa(f) { this.slutaFiska(); this.avbryt(); this.kor = f; f.stig(); }
   klivAv(tvang) { if (this.kor && this.kor.av(tvang)) this.kor = null; else if (this.kor) hud.rop('Här finns ingen plats att kliva av', 1800, 'kor'); }
-  korTryck(px, py) { if (this.kor.nara(px, py)) return this.klivAv(); this.korTill(Math.floor(px / T), Math.floor(py / T)); }
+  vagnTryck() { // ett tryck på vagnen när den står still hakar av den
+    const w = this.vagn, k = this.kor; if (k) { if (k.drar && Math.abs(k.v) > 8) { k.vag = null; return hud.rop('Stanna först, så går vagnen att haka av', 2000, 'vagn'); } if (k.drar) return w.hakaAv(); return hud.rop(k.id === 'K01' ? 'Backa in fyrhjulingen mot draget så hakar vagnen på' : 'Timmervagnen passar bara på fyrhjulingen', 3000, 'vagn'); }
+    if (!L.slap) return hud.rop('Timmervagn. Den går att dra med fyrhjulingen', 2600, 'vagn'); const g = this.g, r = []; for (const [i, id] of V.fordon) if (id === 'K02') for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const x = i % V.W + a, y = (i / V.W | 0) + b; if (fri(x, y)) r.push([Math.hypot(x - g.tx, y - g.ty), x, y]); }
+    for (const [, x, y] of r.sort((a, b) => a[0] - b[0])) if (g.gaTill(x, y, () => { g.vand(w.x / T | 0, w.y / T | 0); w.hakaAv(); })) return;
+  }
+  korTryck(px, py) { if (this.vagn.nara(px, py) && !(this.kor.nara(px, py) && !this.kor.drar)) return this.vagnTryck(); if (this.kor.nara(px, py)) return this.klivAv(); this.korTill(Math.floor(px / T), Math.floor(py / T)); }
   korTill(x, y) { let m = null; for (let d = 0; d < 6 && !m; d++) for (let a = -d; a <= d; a++) for (let c = -d; c <= d; c++) if (Math.max(Math.abs(a), Math.abs(c)) === d && fri(x + a, y + c) && markPa(x + a, y + c) !== 9 && (!m || Math.hypot(a, c) < Math.hypot(m[0] - x, m[1] - y))) m = [x + a, y + c]; if (m && this.kor.till(...m)) this.mark(...m); else hud.rop('Dit går det inte att köra', 1700, 'kor'); }
   lyssna(dt, morker) { // hur nära vattnet och skogen man är
     const h = this.hor, g = this.g; if ((h.t -= dt) < 0) { h.t = .5; let v = 99, s = 0; for (let y = -26; y <= 26; y += 2) for (let x = -26; x <= 26; x += 2) { const m = markPa(g.tx + x, g.ty + y), d = Math.hypot(x, y); if ((m === 1 || m === 2) && g.tx + x >= 0 && g.ty + y >= 0 && d < v) v = d; if (m === 5 && d < 12) s++; } h.vatten = klam(1 - v / 26, 0, 1); h.skog = klam(s / 70, 0, 1); this.kannIgen(); }
@@ -141,7 +147,7 @@ export class Ute extends Phaser.Scene {
   }
   kannIgen() { // första gången man kommer fram: husets namn, eller vad man kan göra här. En sak i taget
     const g = this.g, nu = this.time.now; if (hud.oppen() || this.fisk || this.hugger || nu < (this.tipsNast || 0)) return; const sag = (k, s, ms) => { if (L.tips[k]) return false; L.tips[k] = 1; this.tipsNast = nu + ms + 600; hud.rop(s, ms, 'tips'); return true; };
-    for (const h of V.objekt.hus) if (Math.hypot(Math.max(h.x - g.tx, 0, g.tx - h.x - h.w + 1), Math.max(h.y - g.ty, 0, g.ty - h.y - h.h + 1)) < 4.5 && sag('hus-' + h.id, h.namn, 2600)) return; if (this.kor) return;
+    for (const h of V.objekt.hus) if (Math.hypot(Math.max(h.x - g.tx, 0, g.tx - h.x - h.w + 1), Math.max(h.y - g.ty, 0, g.ty - h.y - h.h + 1)) < 4.5 && sag('hus-' + h.id, h.namn, 2600)) return; if (this.kor) { if (this.kor.id === 'K01' && !L.slap && Math.hypot(this.vagn.x - this.kor.x, this.vagn.y - this.kor.y) < 150) sag('vagn', matchMedia('(pointer: coarse)').matches ? 'Backa in mot timmervagnens drag så hakar den på. Håll fingret nära bakom fyrhjulingen för att backa' : 'Backa in mot timmervagnens drag så hakar den på. Håll musen nära bakom fyrhjulingen, eller Shift och pilen bakåt', 6500); return; }
     const nara = id => { const f = this.fordon[id]; return f && Math.hypot(f.x - g.x, f.y - g.y) < 78; }; if (nara('K01') && sag('fyrhjuling', 'Tryck på fyrhjulingen så får du köra', 4600) || nara('K04') && sag('klippare', 'Tryck på åkgräsklipparen och klipp gräsmattan', 4600)) return;
     if (markPa(g.tx, g.ty) === 9) sag('brygga', 'Ta fiskespöet och tryck på vattnet', 4600); else if (arAker(g.tx, g.ty) && !Object.keys(L.akrar).length) sag('aker', 'Här går det att odla. Gräv med spaden, så och vattna', 5200);
   }
@@ -204,7 +210,7 @@ export class Ute extends Phaser.Scene {
     ljud.fx('dorr'); c.once('camerafadeoutcomplete', () => { this.scene.sleep(); this.scene.run('inne', { hus: hus.id, vaning: dorr.vaning, dorr: dorr.id }); });
   }
   tryck(px, py) {
-    if (this.kor) return this.korTryck(px, py); if (this.fisk) return this.fiskeTryck(); if (this.hugger) return; for (const k in this.fordon) if (this.fordon[k].nara(px, py) && this.gaTillFordon(this.fordon[k])) return; const x = Math.floor(px / T), y = Math.floor(py / T), g = this.g, v = VERKTYG[L.verktyg]; if (v === 'yxa') { const q = this.tradVid(px, py); if (q) return this.hugg(q); }
+    if (this.kor) return this.korTryck(px, py); if (!this.fisk && !this.hugger && this.vagn.nara(px, py)) return this.vagnTryck(); if (this.fisk) return this.fiskeTryck(); if (this.hugger) return; for (const k in this.fordon) if (this.fordon[k].nara(px, py) && this.gaTillFordon(this.fordon[k])) return; const x = Math.floor(px / T), y = Math.floor(py / T), g = this.g, v = VERKTYG[L.verktyg]; if (v === 'yxa') { const q = this.tradVid(px, py); if (q) return this.hugg(q); }
     const b = this.hus.filter(b => b.visible && b.hus.dorrar.length && py < b.depth + 1 && py > b.y - b.height + 6 && px > b.x + 6 && px < b.x + b.width - 6).sort((a, c) => c.depth - a.depth)[0];
     if (b) { const d = b.hus.dorrar.map(d => [Math.hypot(d.ruta[0] * T + 8 - px, d.ruta[1] * T + 4 - py) + (d.vetter === 'ner' ? 0 : 14), d]).sort((a, c) => a[0] - c[0])[0][1]; if (g.gaTill(...d.utanfor, () => this.gaIn({ hus: b.hus, dorr: d }))) return this.mark(...d.utanfor); }
     const r = L.akrar[y * V.W + x], nara = Math.max(Math.abs(x - g.tx), Math.abs(y - g.ty)) <= 1; if (v === 'hand' && r?.g && nara) { g.stanna(); g.vand(x, y); return this.gor(x, y); }
@@ -215,7 +221,7 @@ export class Ute extends Phaser.Scene {
   }
   mark(x, y) { this.ring?.destroy(); const r = this.ring = this.add.image(x * T + 8, y * T + 9, 'ring').setDepth(-.5); this.tweens.add({ targets: r, scale: .5, alpha: 0, duration: 480, onComplete: () => r.destroy() }); }
   agera() {
-    if (this.kor) return this.klivAv(); if (this.fisk) return this.fiskeTryck(); if (this.g.last) return; const g = this.g, [x, y] = g.fram, d = dorrPa(x, y), fo = this.fordon[V.fordon.get(y * V.W + x)]; if (fo) return this.klivPa(fo); if (d && d.dorr.utanfor[0] === g.tx && d.dorr.utanfor[1] === g.ty) return this.gaIn(d);
+    if (this.kor) return this.klivAv(); if (this.fisk) return this.fiskeTryck(); if (this.g.last) return; const g = this.g, [x, y] = g.fram, d = dorrPa(x, y), fid = V.fordon.get(y * V.W + x), fo = this.fordon[fid]; if (fid === 'K02') return this.vagnTryck(); if (fo) return this.klivPa(fo); if (d && d.dorr.utanfor[0] === g.tx && d.dorr.utanfor[1] === g.ty) return this.gaIn(d);
     if (VERKTYG[L.verktyg] === 'spo') { const dx = x - g.tx, dy = y - g.ty; for (let i = 3; i > 0; i--) if (arVatten(g.tx + dx * i, g.ty + dy * i) && this.kast(g.tx + dx * i, g.ty + dy * i)) return; return hud.rop(markPa(g.tx, g.ty) === 9 ? 'Vänd dig mot vattnet' : 'Fiska gör man från bryggan', 2200, 'spo'); }
     if (VERKTYG[L.verktyg] === 'yxa') { const q = this.trad.get(y * V.W + x); return q ? this.hugg(q) : hud.rop('Ställ dig intill ett träd', 1800, 'yxa'); }
     const n = this.namn.get(y * V.W + x); if (n && !fri(x, y)) return hud.rop(n[0].toUpperCase() + n.slice(1), 2200, 'namn'); const h = L.akrar[g.ty * V.W + g.tx]; if (!arAker(x, y) && h) return this.gor(g.tx, g.ty); this.gor(x, y);

@@ -5,7 +5,7 @@ export const VERKTYG = ['hand', 'spade', 'fro', 'kanna', 'spo', 'yxa'];
 export const VED_FAMN = 15, VED_ELD = 3, ELD_TID = 300; // vedträn man orkar bära, vedträn per brasa, minuter den brinner
 export const GRAS_VAXER = 7; // dagar tills klippt gräs har vuxit upp igen
 export const VAXER = { planta: 3, klar: 8 }; // dagar tills ett fällt träd syns igen, och tills det är stort
-const nytt = () => ({ dag: 1, min: 6 * 60 + 30, fro: { radisa: 15, morot: 15, potatis: 10, rag: 20 }, valtFro: 'radisa', vaska: {}, kyl: {}, fisk: {}, frys: {}, rekord: {}, ved: 0, vedbod: 12, eld: {}, falt: {}, tips: {}, akrar: {}, verktyg: 0, fordon: {}, kor: null, klippt: {} });
+const nytt = () => ({ dag: 1, min: 6 * 60 + 30, fro: { radisa: 15, morot: 15, potatis: 10, rag: 20 }, valtFro: 'radisa', vaska: {}, kyl: {}, fisk: {}, frys: {}, rekord: {}, ved: 0, vedbod: 12, eld: {}, falt: {}, tips: {}, akrar: {}, verktyg: 0, fordon: {}, kor: null, slap: false, klippt: {} });
 export const L = nytt();
 export const tid = { stopp: false };
 export function ladda() { try { const s = JSON.parse(localStorage.getItem(NYCKEL)); if (s?.dag) { Object.assign(L, nytt(), s); for (const k in L.fangst) { L.fisk[k] = L.fangst[k].n; L.rekord[k] = L.fangst[k].cm; } delete L.fangst; return true; } } catch { } return false; }
