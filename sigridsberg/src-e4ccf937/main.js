@@ -21,6 +21,7 @@ class Borjan extends Phaser.Scene {
   async bygg() {
     const o = this.cache.json.get('objekt'); lasVarld(this.make.tilemap({ key: 'karta' }), this.cache.json.get('tabell'), o); const t = (n, c) => this.textures.addCanvas(n, c);
     const g = t('gubbe', S.gubbe()); for (let i = 0; i < 12; i++) g.add(i, 0, i % 4 * 16, (i >> 2) * 24, 16, 24);
+    for (const n of ['gubbe', 'gubbe-bad', 'gubbe-sim']) { const q = n === 'gubbe' ? g : t(n, S.gubbe(n.slice(6))); if (n !== 'gubbe') for (let i = 0; i < 12; i++) q.add(i, 0, i % 4 * 16, (i >> 2) * 24, 16, 24); q.add(12, 0, 0, 72, 16, 24); }
     t('skugga', S.skugga(12, 6)); t('jord0', S.jord(false)); t('jord1', S.jord(true)); t('stubbe', S.stubbe()); t('rok', S.rok()); t('ram', S.ram()); t('ring', new Bild(16, 10).oval(7.5, 4.5, 7.5, 4.5, (u, v) => u * u + v * v > .55 ? '#fff6d0' : null).duk());
     for (const s in S.GRODOR) for (let i = 0; i < 4; i++) t(`groda-${s}-${i}`, S.groda(s, i)); for (const n of ['spade', 'kanna', 'yxa', 'ved', ...Object.keys(S.GRODOR), ...Object.keys(S.GRODOR).map(s => 'fro-' + s), ...Object.keys(S.FISKAR)]) t('ik-' + n, S.ikon(n));
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(.5, 'rgba(255,255,255,.25)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); t('glod', c);

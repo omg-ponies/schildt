@@ -18,7 +18,7 @@ export class Vagn {
   get spets() { return [this.x + Math.cos(this.a) * DRAG, this.y + Math.sin(this.a) * DRAG]; }
   raknaRutor() { this.rutor = new Set(fordonsrutor(this.f, [this.x, this.y, this.a])); }
   spara() { L.fordon[this.id] = [Math.round(this.x), Math.round(this.y), +this.a.toFixed(2)]; }
-  rita() { this.sk.setPosition(Math.round(this.x) + 2, Math.round(this.y) + 1).setRotation(this.a); this.b.setTexture(bildNamn(this.sc, this.id, this.a)).setPosition(Math.round(this.x), Math.round(this.y)).setDepth(this.y + 5 + Math.max(0, Math.sin(this.a)) * 4); }
+  rita() { this.sk.setPosition(Math.round(this.x) + 2, Math.round(this.y) + 1).setRotation(this.a); this.b.setTexture(bildNamn(this.sc, this.id, this.a, false, L.lass.map(l => l[0]).join(''))).setPosition(Math.round(this.x), Math.round(this.y)).setDepth(this.y + 5 + Math.max(0, Math.sin(this.a)) * 4); }
   nara(px, py) { const X = px - this.x, Y = py + 5 - this.y, c = Math.cos(this.a), s = Math.sin(this.a), u = X * c + Y * s, v = Y * c - X * s; return u > -31 && u < 15 && A(v) < 15; }
   avstand(x, y) { const X = x - this.x, Y = y - this.y, c = Math.cos(this.a), s = Math.sin(this.a), u = X * c + Y * s, v = Y * c - X * s; return Math.hypot(u - klam(u, -27, 24), v); } // till flaket och draget
   krok(k) { return [k.x - Math.cos(k.a) * KROK, k.y - Math.sin(k.a) * KROK]; }

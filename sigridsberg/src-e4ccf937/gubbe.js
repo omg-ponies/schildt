@@ -8,7 +8,7 @@ const RIKT = { ner: [0, 1], upp: [0, -1], hoger: [1, 0], vanster: [-1, 0] };
 export class Gubbe {
   // w: { fri(x, y), W, H, fart, vidSteg(x, y, dx, dy) -> true om något hände, tryck(px, py), agera() }
   constructor(sc, x, y, w, rikt = 'ner') {
-    this.sc = sc; this.w = w; this.x = x * T + 8; this.y = y * T + 11; this.rikt = rikt; this.vag = null; this.sen = null; this.gang = 0; this.last = false; this.snabb = false;
+    this.sc = sc; this.w = w; this.x = x * T + 8; this.y = y * T + 11; this.rikt = rikt; this.vag = null; this.sen = null; this.gang = 0; this.last = false; this.snabb = false; this.lyft = 0; this.pose = null; // pose = [bildruta, djup] när man sitter
     this.skugga = sc.add.image(0, 0, 'skugga').setDepth(-1); this.s = sc.add.sprite(0, 0, 'gubbe', 0).setOrigin(.5, 1);
     const K = Phaser.Input.Keyboard.KeyCodes;
     this.k = sc.input.keyboard.addKeys({ u: K.UP, n: K.DOWN, v: K.LEFT, h: K.RIGHT, W: K.W, A: K.A, S: K.S, D: K.D, m: K.SPACE, e: K.E, shift: K.SHIFT }, true);
@@ -54,9 +54,10 @@ export class Gubbe {
     } else this.gang = 0;
     this.rita();
   }
+  drakt(n) { this.s.setTexture(n); this.rita(); }
   sikta(a, b) { if (Math.abs(a) > Math.abs(b) * 1.05) this.rikt = a > 0 ? 'hoger' : 'vanster'; else if (Math.abs(b) > .001) this.rikt = b > 0 ? 'ner' : 'upp'; }
   rita() {
     const r = this.rikt, d = r === 'ner' ? 0 : r === 'upp' ? 1 : 2, i = this.gang ? (Math.floor(this.gang * 8) % 4 + 1) % 4 : 0; if (i !== this.bi && (this.bi = i) & 1) ljud.fx('steg', this.w.yta?.(this.tx, this.ty));
-    this.s.setFrame(d * 4 + i).setFlipX(r === 'vanster').setPosition(Math.round(this.x), Math.round(this.y) + 1).setDepth(this.y); this.skugga.setPosition(Math.round(this.x), Math.round(this.y));
+    this.s.setFrame(this.pose ? this.pose[0] : d * 4 + i).setFlipX(r === 'vanster').setPosition(Math.round(this.x), Math.round(this.y - this.lyft) + 1).setDepth(this.pose ? this.pose[1] : this.y); this.skugga.setPosition(Math.round(this.x), Math.round(this.y));
   }
 }

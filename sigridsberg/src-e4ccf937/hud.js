@@ -5,6 +5,7 @@ import { ikon, GRODOR, FISKAR } from './saker.js';
 import { kartikon, visaKarta } from './karta.js';
 import { L, VERKTYG, klocka, tid } from './lage.js';
 import { ljud } from './ljud.js';
+import { matIVaskan } from './mat.js';
 const $ = i => document.getElementById(i), NAMN = { hand: 'Handen', spade: 'Spaden', kanna: 'Vattenkannan', spo: 'Fiskespöt', yxa: 'Yxan' };
 const bild = (n, k = 3) => { const c = ikon(n); c.className = 'i'; c.style.width = c.style.height = 16 * k + 'px'; return c; };
 const hogtalare = pa => { const b = new Bild(16, 16), k = '#5a3822'; b.r(2, 6, 3, 5, k); for (let i = 0; i < 4; i++) b.r(5 + i, 5 - i, 1, 7 + i * 2, k); if (pa) { b.m(10, 3, ['..x..', 'x..x.', '.x..x', '.x..x', '.x..x', '.x..x', '.x..x', '.x..x', 'x..x.', '..x..'], { x: '#2f7f9c' }); } else { b.l(10, 6, 14, 10, '#c23b30'); b.l(14, 6, 10, 10, '#c23b30'); } return b.duk(); };
@@ -28,7 +29,10 @@ export const hud = {
       if (fro) { const a = text(L.fro[L.valtFro] || 0, 2); a.classList.add('antal'); b.append(a); }
     });
   },
-  klocka() { const s = L.dag + '|' + klocka(); if (s === forra) return; forra = s; $('klocka').replaceChildren(text('Dag ' + L.dag, 2), text(klocka(), 3)); },
+  klocka() {
+    const o = Math.round(L.ork / 4) * 4, s = L.dag + '|' + klocka() + o; if (s === forra) return; forra = s; const m = document.createElement('div'), i = document.createElement('i'); m.className = 'ork'; m.setAttribute('role', 'img'); m.setAttribute('aria-label', `Ork ${o} av 100`);
+    i.style.width = Math.max(4, o) + '%'; i.style.background = o < 12 ? '#c23b30' : o < 30 ? '#e0913a' : '#6f9a45'; m.append(i); $('klocka').replaceChildren(text('Dag ' + L.dag, 2), text(klocka(), 3), m);
+  },
   rop(s, ms = 2600, slag = '') {
     const r = $('rop'); if (slag) r.querySelectorAll(`[data-s="${slag}"]`).forEach(e => e.remove()); while (r.children.length > 2) r.firstChild.remove();
     const d = document.createElement('div'); d.className = 'tavla'; d.dataset.s = slag; d.append(rader(s, 2)); r.append(d); setTimeout(() => d.remove(), ms);
@@ -48,8 +52,8 @@ export const hud = {
     for (const k in L.vaska) if (L.vaska[k]) g.append(bild(k, 2), text(GRODOR[k].namn, 2), text(L.vaska[k], 2));
     if (L.ved) g.append(bild('ved', 2), text('Ved', 2), text(L.ved, 2));
     for (const k in L.fisk) if (L.fisk[k]) g.append(bild(k, 2), text(FISKAR[k].namn, 2), text(L.fisk[k] + (k === 'stovel' ? '' : ' (' + L.rekord[k] + ' cm)'), 2));
-    const f = document.createElement('div'); f.className = 'rader'; for (const k in GRODOR) f.append(bild('fro-' + k, 2), text(GRODOR[k].namn, 2), text(L.fro[k] || 0, 2));
-    hud.ruta([text('Väskan', 3), g.children.length ? g : text('Inget skördat eller fångat än', 2), text('Frön', 3), f], [['Stäng']]);
+    const val = []; matIVaskan(g, val); const f = document.createElement('div'); f.className = 'rader'; for (const k in GRODOR) f.append(bild('fro-' + k, 2), text(GRODOR[k].namn, 2), text(L.fro[k] || 0, 2));
+    hud.ruta([text('Väskan', 3), g.children.length ? g : text('Inget skördat eller fångat än', 2), text('Frön', 3), f], [...val, ['Stäng']]);
   },
   // Medan man kör byts verktygen mot en knapp för att kliva av. andel = klippt gräs i procent, -1 = klipper inte, null = har klivit av.
   kor(andel, av) {

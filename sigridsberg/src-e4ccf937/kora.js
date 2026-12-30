@@ -7,6 +7,7 @@ import { L } from './lage.js';
 import { hud } from './hud.js';
 import { ljud } from './ljud.js';
 import { vinkel } from './vagn.js';
+import { barkfarg } from './stock.js';
 
 // fart i pixlar per sekund, svang i radianer per sekund, sits = [längs fordonet, höjd]
 export const FORDON = {
@@ -34,23 +35,25 @@ const KLOSS = {
     if (z > 8 && z < 11 && u > -11 && u < -3 && a < 4) return SV; if (z > 10 && z < 17 && u > -12.5 && u < -10.4 && a < 4) return '#34353c';
     if (z > 9 && z < 14 && A(u - 2) < .9 && a < .9) return '#4a4d50'; if (z === 14) { const r = Math.hypot(u - 1.6, v); if (r > 2 && r < 3.7) return '#17171b'; }
   },
-  K02(u, v, z) { // timmervagnen: rödmålad balk, fyra hjul i boggi, tre bankar med stöttor, och draget framåt
+  K02(u, v, z, lass) { // timmervagnen: rödmålad balk, fyra hjul i boggi, tre bankar med stöttor, och draget framåt
+    for (let i = 0; i < lass.length; i++) { const [y, h] = PLATS[i], r = (v - y) ** 2 + (z - h) ** 2; if (r <= 8.2 && u > -27 + i % 2 && u < 15 + i % 3) return u < -25.6 + i % 2 || u > 13.6 + i % 3 ? (r > 5.4 || r < 1 ? '#a5794c' : '#e2bd86') : ton(barkfarg(lass[i], Math.floor(u + 40), Math.floor(v + h - z + 20) & 3), r > 5.4 ? -.34 : z > h + 1 ? .1 : 0); }
     const a = A(v), R = '#a83c31', h = Math.min((u + 13.5) ** 2, (u - .5) ** 2) + (z - 5) ** 2; if (a >= 6.4 && a < 10.6 && h <= 28) return a > 9.4 && h < 6 ? '#b9b3a4' : h > 17 && (z + Math.floor(u)) % 3 === 0 ? '#3c3d44' : HJUL;
     for (const m of [-22, -6, 10]) if (A(u - m) < 1.5) { if (a < 10 && z >= 8 && z <= 9) return ton(R, z === 9 ? .1 : -.12); if (a >= 8.2 && a < 10 && z > 9 && z < 17) return z === 16 ? '#d9d2c0' : R; }
     if (a < 1.8 && z >= 6 && z <= 8 && u > -26 && u < 19) return ton(R, -.16); if (A(u + 6.5) < 9 && a >= 4 && a < 6.4 && z >= 5 && z <= 6) return ton(R, -.3); if (A(u + 6.5) < 1.6 && a < 6.4 && z >= 5 && z <= 6) return ton(R, -.3);
     if (u >= 19 && u < 26 && a < 1.5 && z >= 6 && z <= 7) return ton(R, -.16); if (u >= 26 && u < 31.5 && a < 1.8 && z >= 5 && z <= 7) return '#7b8083';
   },
 };
+const PLATS = [[-5.3, 12.6], [5.3, 12.6], [0, 12.6], [-2.7, 17.3], [2.7, 17.3], [0, 21.9]]; // stockarnas plats på vagnen: [i sidled, höjd]
 const VINKLAR = 32; export const MITT = 34 / 56;
-export function ritaFordon(id, i, over = false) { // över: bara det som sitter framför föraren, sett från oss
+export function ritaFordon(id, i, over = false, lass = '') { // över: bara det som sitter framför föraren, sett från oss
   const a = i / VINKLAR * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), k = KLOSS[id], us = FORDON[id]?.sits[0] ?? 0, S = id === 'K02' ? 84 : 56, CY = S * MITT, b = new Bild(S, S);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) for (let z = 17; z > 0; z--) {
-    const X = x + .5 - S / 2, Y = y + .5 - CY + z, u = X * c + Y * s, v = Y * c - X * s, f = k(u, v, z); if (!f) continue;
-    if (!over || (u - us) * s > 3.2) b.p(x, y, k(u, v, z + 1) ? ton(f, -.24) : f); break;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) for (let z = lass ? 25 : 17; z > 0; z--) {
+    const X = x + .5 - S / 2, Y = y + .5 - CY + z, u = X * c + Y * s, v = Y * c - X * s, f = k(u, v, z, lass); if (!f) continue;
+    if (!over || (u - us) * s > 3.2) b.p(x, y, k(u, v, z + 1, lass) ? ton(f, -.24) : f); break;
   }
   return over ? b.duk() : b.kant('#241c26').duk();
 }
-export const bildNamn = (sc, id, a, over) => { const i = ((Math.round(a / Math.PI / 2 * VINKLAR) % VINKLAR) + VINKLAR) % VINKLAR; return sc.lagg(`ford-${id}-${i}${over ? '-o' : ''}`, () => ritaFordon(id, i, over)); };
+export const bildNamn = (sc, id, a, over, lass = '') => { const i = ((Math.round(a / Math.PI / 2 * VINKLAR) % VINKLAR) + VINKLAR) % VINKLAR; return sc.lagg(`ford-${id}-${i}${over ? '-o' : ''}${lass}`, () => ritaFordon(id, i, over, lass)); };
 const korbar = (x, y) => fri(x, y) && markPa(x, y) !== 9; // inte ut på bryggorna
 const utom = id => id === 'K01' ? ['K01', 'K02'] : id; // vagnen räknar fyrhjulingen med själv, annars går det inte att backa in till den
 
