@@ -1,0 +1,28 @@
+// Spelets läge: dag, klocka, väska, åkrar och var man står. Sparas hela tiden i webbläsaren (localStorage).
+import { GRODOR } from './saker.js';
+const NYCKEL = 'sigridsberg-spel-1';
+export const VERKTYG = ['hand', 'spade', 'fro', 'kanna', 'spo'];
+const nytt = () => ({ dag: 1, min: 6 * 60 + 30, fro: { radisa: 15, morot: 15, potatis: 10, rag: 20 }, valtFro: 'radisa', vaska: {}, fangst: {}, akrar: {}, verktyg: 0 });
+export const L = nytt();
+export const tid = { stopp: false };
+export function ladda() { try { const s = JSON.parse(localStorage.getItem(NYCKEL)); if (s?.dag) { Object.assign(L, nytt(), s); return true; } } catch { } return false; }
+// hamta: scenen man är i säger var man står. av: spara inget mer, sidan ska laddas om från början.
+export const plats = { hamta: null, av: false };
+export function spara() { if (plats.av) return false; if (plats.hamta) L.plats = plats.hamta(); try { localStorage.setItem(NYCKEL, JSON.stringify(L)); return true; } catch { return false; } }
+export function borjaOm() { plats.av = true; try { localStorage.removeItem(NYCKEL); } catch { } Object.assign(L, nytt()); }
+export const TAKT = 1.45; // spelminuter per sekund: en dag är ungefär 13 minuter
+export function tick(dt) { if (!tid.stopp) L.min += dt * TAKT; return L.min >= 26 * 60; }
+export const klocka = () => { const m = Math.floor(L.min / 10) * 10 % 1440; return String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+export function nyDag() {
+  L.dag++; L.min = 6 * 60;
+  for (const k in L.akrar) { const r = L.akrar[k]; if (r.g && r.v && r.d < GRODOR[r.g].dagar) r.d++; r.v = 0; }
+}
+export const steg = r => { const n = GRODOR[r.g].dagar; return r.d >= n ? 3 : Math.min(2, Math.floor(r.d / n * 3)); };
+
+// färgen som läggs över världen, efter klockan
+const LJUS = [[0, 52, 62, 128], [270, 60, 72, 138], [330, 150, 130, 160], [390, 255, 214, 178], [480, 255, 250, 236], [600, 255, 255, 255], [1050, 255, 255, 255], [1170, 255, 240, 214], [1260, 250, 190, 160], [1320, 160, 116, 150], [1400, 86, 88, 150], [1500, 52, 62, 128], [1700, 52, 62, 128]];
+export function ljus() {
+  const m = L.min; let i = 1; while (i < LJUS.length - 1 && LJUS[i][0] < m) i++;
+  const a = LJUS[i - 1], b = LJUS[i], t = Math.max(0, Math.min(1, (m - a[0]) / (b[0] - a[0]))), f = k => Math.round(a[k] + (b[k] - a[k]) * t);
+  return { r: f(1), g: f(2), b: f(3), hex: f(1) << 16 | f(2) << 8 | f(3), morker: Math.max(0, Math.min(1, (175 - (f(1) + f(2) + f(3)) / 3) / 85)) };
+}
