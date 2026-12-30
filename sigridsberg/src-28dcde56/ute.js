@@ -130,7 +130,7 @@ export class Ute extends Phaser.Scene {
     for (const k in L.akrar) this.ritaRuta(k);
   }
   ritaRuta(k) {
-    const r = L.akrar[k], x = k % V.W, y = k / V.W | 0; let a = this.akrar.get(k); if (!a) this.akrar.set(k, a = { j: this.add.image(x * T, y * T, 'jord0').setOrigin(0).setDepth(-2) });
+    k = +k; const r = L.akrar[k], x = k % V.W, y = k / V.W | 0; let a = this.akrar.get(k); if (!a) this.akrar.set(k, a = { j: this.add.image(x * T, y * T, 'jord0').setOrigin(0).setDepth(-2) });
     a.j.setTexture('jord' + (r.v ? 1 : 0)); if (r.g) { const n = `groda-${r.g}-${steg(r)}`; if (!a.g) a.g = this.add.image(x * T, y * T + 15, n).setOrigin(0, 1).setDepth(y * T + 12); a.g.setTexture(n); } else if (a.g) { a.g.destroy(); a.g = null; }
   }
   // ---- fordonen ----
@@ -243,7 +243,7 @@ export class Ute extends Phaser.Scene {
   }
   gor(x, y) {
     const k = y * V.W + x, v = VERKTYG[L.verktyg]; let r = L.akrar[k];
-    if (r?.g && steg(r) === 3) { const s = r.g, n = 1 + (Math.random() < .35), f = 1 + (Math.random() < .6); L.vaska[s] = (L.vaska[s] || 0) + n; L.fro[s] = (L.fro[s] || 0) + f; r.g = null; r.d = 0; ljud.fx('skord'); this.ritaRuta(k); hud.balk(); this.upp(x, y, s); hud.rop(`+${n} ${GRODOR[s].namn}`, 1500, 'skord'); return hud.tips('skord', 'Kylskåpet står i Huvudhusets kök'); }
+    if (r?.g && steg(r) === 3) { const s = r.g, n = 1 + (Math.random() < .35), f = 1 + (Math.random() < .6); L.vaska[s] = (L.vaska[s] || 0) + n; L.fro[s] = (L.fro[s] || 0) + f; r.g = null; r.d = 0; ljud.fx('skord'); this.ritaRuta(k); hud.balk(); this.upp(x, y, s); this.upp(x, y, 'fro-' + s, 11, 260); hud.rop(`+${n} ${n > 1 ? GRODOR[s].namn.toLowerCase() : GRODOR[s].en} och ${f} ${f > 1 ? 'nya frön' : 'nytt frö'}`, 2200, 'skord'); return hud.tips('skord', 'Kylskåpet står i Huvudhusets kök'); }
     if (v === 'yxa') return; if (v === 'hand') { if (r?.g) hud.rop(`${GRODOR[r.g].namn}: ${GRODOR[r.g].dagar - r.d} dagar kvar${r.v ? '' : ', torr'}`, 2000, 'hand'); return; }
     if (!arAker(x, y)) { if (fri(x, y) || hinderPa(x, y) !== 0) hud.rop('Här går det inte att odla. De gamla åkrarna är gulare än ängen', 2600, 'aker'); return; }
     this.verk(x, y, v); trottna(v === 'spade' ? .8 : .3);
@@ -254,7 +254,7 @@ export class Ute extends Phaser.Scene {
   }
   verk(x, y, v) { const n = v === 'fro' ? 'ik-fro-' + L.valtFro : 'ik-' + v, b = this.add.image(x * T + 8, y * T - 2, n).setDepth(NATT - 2).setAngle(-25); this.tweens.add({ targets: b, angle: 20, y: y * T + 5, duration: 150, yoyo: true, onComplete: () => b.destroy() }); }
   stank(x, y, c, n = 7) { for (let i = 0; i < n; i++) { const p = this.add.rectangle(x * T + 8, y * T + 8, 2, 2, c).setDepth(y * T + 15); this.tweens.add({ targets: p, x: p.x + (Math.random() - .5) * 22, y: { from: p.y, to: p.y + 5 - Math.random() * 14 }, alpha: 0, duration: 380, onComplete: () => p.destroy() }); } }
-  upp(x, y, n) { const b = this.add.image(x * T + 8, y * T + 2, 'ik-' + n).setDepth(NATT - 2); this.tweens.add({ targets: b, y: b.y - 24, alpha: { from: 1, to: 0 }, ease: 'Quad.easeIn', duration: 900, onComplete: () => b.destroy() }); }
+  upp(x, y, n, dx = 0, sen = 0) { const b = this.add.image(x * T + 8 + dx, y * T + 2, 'ik-' + n).setDepth(NATT - 2); if (sen) b.setAlpha(0); this.tweens.add({ targets: b, y: b.y - 24, alpha: { from: 1, to: 0 }, ease: 'Quad.easeIn', delay: sen, duration: 900, onComplete: () => b.destroy() }); }
   // ---- fisket ----
   brygga(x, y) { let b = null; for (let j = y - 14; j < y + 15; j++) for (let i = x - 30; i < x + 31; i++) if (markPa(i, j) === 9 && fri(i, j) && [[0, 1], [1, 0], [-1, 0], [0, -1]].some(([a, c]) => arVatten(i + a, j + c))) { const d = Math.hypot(i - x, j - y); if (!b || d < b[2]) b = [i, j, d]; } return b; }
   kast(x, y) {

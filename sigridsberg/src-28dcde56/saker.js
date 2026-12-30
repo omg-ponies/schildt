@@ -55,8 +55,8 @@ export function skugga(w, h) { const b = new Bild(w, h); b.oval(w / 2 - .5, h / 
 
 // ---- odling ----
 export const GRODOR = {
-  radisa: { namn: 'Rädisor', dagar: 2, c: '#d5405a' }, morot: { namn: 'Morötter', dagar: 3, c: '#ea8432' },
-  potatis: { namn: 'Potatis', dagar: 4, c: '#c89b5c' }, rag: { namn: 'Råg', dagar: 5, c: '#d9b650' },
+  radisa: { namn: 'Rädisor', en: 'rädisa', dagar: 2, c: '#d5405a' }, morot: { namn: 'Morötter', en: 'morot', dagar: 3, c: '#ea8432' },
+  potatis: { namn: 'Potatis', en: 'potatis', dagar: 4, c: '#c89b5c' }, rag: { namn: 'Råg', en: 'råg', dagar: 5, c: '#d9b650' },
 };
 export function jord(vat) { const b = new Bild(T, T), c = vat ? '#54392a' : '#845f3e'; b.r(0, 0, T, T, (i, j) => { if ((i < 1 || i > 14) && (j < 1 || j > 14)) return null; const r = j % 5; return ton(c, (r === 0 ? -.3 : r === 2 ? .12 : 0) + (h2(i, j, 5) - .5) * .12); }); return b.duk(); }
 export function groda(s, steg) { // steg 0..3, 3 = mogen

@@ -47,6 +47,7 @@ export class Inne extends Phaser.Scene {
       if (m.slag === 'ugn') { const n = 'mob-ugn-eld'; if (!this.textures.exists(n)) this.textures.addCanvas(n, ritaMobel('ugn-eld', 1, 1)); const slackt = m.b.texture.key; eld('ugn', rutor(m), [m.x * T + 8, (m.y + 1) * T - 7], pa => m.b.setTexture(pa ? n : slackt)); }
       if (m.slag === 'kyl') this.saker.push({ rutor: rutor(m), gor: oppnaKyl }); if (m.slag === 'frys') this.saker.push({ rutor: rutor(m), gor: oppnaFrys });
       if (m.slag === 'trave') { const rita = () => { const n = 'trave-' + Math.min(126, L.vedbod); if (!this.textures.exists(n)) this.textures.addCanvas(n, ritaTrave(m.w, L.vedbod)); m.b.setTexture(n); }; rita(); this.saker.push({ rutor: rutor(m), gor: () => oppnaVedbod(rita) }); }
+      if (m.slag === 'sang' || m.slag === 'sang2') this.saker.push({ rutor: rutor(m), gor: () => this.sov() });
       if (m.slag === 'lave') this.saker.push({ rutor: rutor(m), gor: () => this.bada(m) });
     }
   }
@@ -99,15 +100,14 @@ export class Inne extends Phaser.Scene {
   }
   ut(id) { if (this.g.last) return; this.g.last = true; const d = this.h.dorrar.find(q => q.id === id), c = this.cameras.main; c.fadeOut(170, 26, 36, 41); c.once('camerafadeoutcomplete', () => { ljud.fx('dorr'); this.scene.stop(); this.scene.run('ute', { ruta: d.utanfor, rikt: d.vetter }); }); }
   byt() { if (this.g.last) return; this.g.last = true; const c = this.cameras.main; c.fadeOut(200, 26, 36, 41); c.once('camerafadeoutcomplete', () => this.scene.restart({ hus: this.d.hus, vaning: this.tr.till, ruta: this.tr.fram, rikt: this.tr.rikt })); }
-  sov() { this.g.stanna(); hud.ruta([hud_text('Sova till i morgon?')], [['Ja', () => { this.g.last = true; somna(this); }], ['Inte än']]); }
-  sangVid(x, y) { return this.mobler.find(m => m.slag === 'sang' && this.d.hus === 'B01' && x >= m.x && x < m.x + m.w && y >= m.y - 1 && y < m.y + m.h); }
+  sov() { const g = this.g; g.stanna(); hud.ruta([hud_text('Sova till i morgon?')], [['Ja', () => { g.last = true; somna(this, false, { hus: this.d.hus, vaning: this.d.vaning, ruta: [g.tx, g.ty], rikt: 'ner' }); }], ['Inte än']]); }
   tryck(px, py) {
     if (this.bad) return this.skopa(); if (this.kok) return;
-    const g = this.g, x = Math.floor(px / T), y = Math.floor(py / T), s = this.sangVid(x, y); if (s) { const v = [s.x + s.w, s.y + 1]; return g.gaTill(...v, () => { g.vand(s.x, s.y + 1); this.sov(); }); }
+    const g = this.g, x = Math.floor(px / T), y = Math.floor(py / T);
     const sak = this.sakVid(x, y); if (sak) return this.gaTillSak(sak, x, y);
     let m = null; if (this.fri(x, y)) m = [x, y]; else for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if (this.fri(x + a, y + c) && (!m || Math.hypot(a, c) < Math.hypot(m[0] - x, m[1] - y))) m = [x + a, y + c]; if (m) g.gaTill(...m);
   }
-  agera() { if (this.bad) return this.skopa(); const [x, y] = this.g.fram; if (this.g.last) return; if (this.sangVid(x, y)) return this.sov(); this.sakVid(x, y)?.gor(); }
+  agera() { if (this.bad) return this.skopa(); const [x, y] = this.g.fram; if (this.g.last) return; this.sakVid(x, y)?.gor(); }
   update(_, ms) {
     const dt = Math.min(.05, ms / 1000), g = this.g; if (tick(dt) && !g.last) { g.last = true; return somna(this, true); } g.w.fart = 76 * fartAv(); g.uppdatera(dt); this.brinna(dt); if (this.bad) this.badar(dt); if (this.kok) this.kokar(dt); hud.klocka(); regna(); ljud.varld({ ute: false, regn: vader().regn, morker: ljus().morker, eld: this.eldar.reduce((a, e) => e.pa ? Math.max(a, .35 + .65 * Math.max(0, 1 - Math.hypot(e.sken.x - g.x, e.sken.y - g.y) / 170)) : a, 0) });
     const k = this.kod(g.tx, g.ty); if (k !== this.pa) { this.pa = k; if (k === 4) { const d = this.p.dorrar.find(d => d.slag === 'ytterdorr' && d.rutor.some(r => r[0] === g.tx && r[1] === g.ty)); if (d) this.ut(d.id); } else if (k === 6 && this.tr) this.byt(); }
