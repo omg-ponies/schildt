@@ -34,12 +34,12 @@ export const hud = {
     const d = document.createElement('div'); d.className = 'tavla'; d.dataset.s = slag; d.append(rader(s, 2)); r.append(d); setTimeout(() => d.remove(), ms);
   },
   oppen: () => !$('ruta').hidden,
-  ruta(inne, val) {
+  ruta(inne, val) { if (hud.fast) return;
     tid.stopp = true; const d = document.createElement('div'); d.className = 'tavla'; d.append(...inne); const v = document.createElement('div'); v.className = 'val';
     for (const [s, f] of val) { const b = document.createElement('button'); b.append(text(s, 2)); b.onclick = () => { ljud.fx('klick'); hud.stang(); f?.(); }; v.append(b); }
     d.append(v); $('ruta').replaceChildren(d); $('ruta').hidden = false; $('ruta').onclick = e => { if (e.target === $('ruta')) hud.stang(); };
   },
-  stang() { $('ruta').hidden = true; tid.stopp = false; },
+  stang() { if (hud.fast) return; $('ruta').hidden = true; tid.stopp = false; },
   var: null, // sätts av main.js: ger [scenen ute eller null, [x, y]]
   karta() { const v = hud.var?.(); if (v) visaKarta(...v); },
   vaska() {

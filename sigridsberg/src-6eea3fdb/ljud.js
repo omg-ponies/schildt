@@ -42,6 +42,7 @@ export const ljud = {
   get pa() { return pa; }, get ctx() { return c; }, get ut() { return ut; },
   borja() { for (const e of ['pointerup', 'touchend', 'keydown']) addEventListener(e, starta, { capture: true, passive: true }); document.addEventListener('visibilitychange', () => { if (c) document.hidden ? c.suspend() : pa && c.resume(); }); },
   vaxla() { pa = !pa; try { localStorage.setItem(NYCKEL, pa ? '1' : '0'); } catch { } if (pa) { starta(); this.fx('klick'); } else c?.suspend(); return pa; },
+  slut() { pa = false; c?.suspend(); }, // när en annan flik har tagit över
   fx(n, a) { if (spelar()) FX[n]?.(a); },
   motor(id, fart = 0, klipper = false) {
     if (!c) return; if (!id) { mot0(mot.v.gain, 0, .1); mot0(mot.wg.gain, 0, .1); return; } const k = id === 'K04', f = k ? 58 + fart * 12 - (klipper ? 5 : 0) : 42 + fart * 74; mot0(mot.a.frequency, f, .08); mot0(mot.b.frequency, f / 2, .08); mot0(mot.h.frequency, f / (k ? 2 : 4), .08); mot0(mot.f.frequency, (k ? 420 : 300) + fart * (k ? 160 : 900), .08); mot0(mot.v.gain, (k ? .08 : .07) + fart * .06, .1); mot0(mot.wf.frequency, klipper ? 1250 : 900, .1); mot0(mot.wg.gain, k ? (klipper ? .16 : .05) : fart * .025, .08);

@@ -1,10 +1,11 @@
 import { Bild, T, klam } from './bas.js';
 import { V, lasVarld, fri, harInne, satFordon } from './varld.js';
 import * as S from './saker.js';
-import { L, ladda, spara, tid } from './lage.js';
+import { L, ladda, spara, tid, flik } from './lage.js';
 import { hud } from './hud.js';
 import { Ute } from './ute.js';
 import { ljud } from './ljud.js';
+import { text } from './text.js';
 import { SANGEN, vidDorren } from './gemensamt.js';
 
 class Borjan extends Phaser.Scene {
@@ -26,6 +27,8 @@ class Borjan extends Phaser.Scene {
     const inne = V.objekt.hus.some(harInne); if (inne) this.scene.add('inne', (await import('./inne.js')).Inne); // webbversionen saknar både planlösningarna och inne.js
     const fanns = ladda(); satFordon(L.fordon, L.kor === 'K01' ? ['K01', 'K02'] : L.kor); hud.start(); document.getElementById('laddar').remove();
     hud.var = () => { const u = this.scene.get('ute'), i = inne && this.scene.isActive('inne') && this.scene.get('inne'); if (i) return [null, V.objekt.hus.find(h => h.id === i.d.hus).dorrar[0].ruta]; return u?.g && (!u.g.last || u.kor) ? [u, [u.g.tx, u.g.ty]] : null; };
+    flik.stanna = () => { hud.stang(); hud.ruta([text('Spelet är öppet i en annan flik', 2)], [['Spela här', () => location.reload()]]); hud.fast = true; ljud.slut(); this.game.loop.sleep(); }; if (flik.last) flik.stanna();
+    document.addEventListener('visibilitychange', () => !document.hidden && flik.last && location.reload()); // kommer man tillbaka till en gammal flik hämtar den det senaste
     addEventListener('pagehide', spara); document.addEventListener('visibilitychange', () => document.hidden && spara()); setInterval(spara, 5000);
     const p = L.plats; if (fanns && p?.ute && fri(...p.ute.ruta)) this.scene.start('ute', p.ute); else if (fanns && inne) this.scene.start('inne', p?.inne || SANGEN); else if (fanns) this.scene.start('ute', vidDorren()); else { L.tips['hus-B01'] = 1; this.scene.start('ute', vidDorren()); hud.rop('Sigridsberg', 4200); hud.rop(matchMedia('(pointer: coarse)').matches ? 'Tryck dit du vill gå, eller håll fingret nere' : 'Gå med pilarna eller tryck dit du vill. Mellanslag använder det du håller i', 6500); }
   }

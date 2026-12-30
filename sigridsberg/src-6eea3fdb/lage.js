@@ -1,6 +1,6 @@
 // Spelets läge: dag, klocka, väska, åkrar och var man står. Sparas hela tiden i webbläsaren (localStorage).
 import { GRODOR } from './saker.js';
-const NYCKEL = 'sigridsberg-spel-1';
+const NYCKEL = 'sigridsberg-spel-2', FORRA = 'sigridsberg-spel-1', FLIK = 'sigridsberg-flik', JAG = Math.random().toString(36).slice(2); // flikar med det gamla spelet skriver under FORRA och kommer inte åt NYCKEL
 export const VERKTYG = ['hand', 'spade', 'fro', 'kanna', 'spo', 'yxa'];
 export const VED_FAMN = 15, VED_ELD = 3, ELD_TID = 300; // vedträn man orkar bära, vedträn per brasa, minuter den brinner
 export const GRAS_VAXER = 7; // dagar tills klippt gräs har vuxit upp igen
@@ -8,10 +8,14 @@ export const VAXER = { planta: 3, klar: 8 }; // dagar tills ett fällt träd syn
 const nytt = () => ({ dag: 1, min: 6 * 60 + 30, fro: { radisa: 15, morot: 15, potatis: 10, rag: 20 }, valtFro: 'radisa', vaska: {}, kyl: {}, fisk: {}, frys: {}, rekord: {}, ved: 0, vedbod: 12, eld: {}, falt: {}, tips: {}, akrar: {}, verktyg: 0, fordon: {}, kor: null, slap: false, klippt: {} });
 export const L = nytt();
 export const tid = { stopp: false };
-export function ladda() { try { const s = JSON.parse(localStorage.getItem(NYCKEL)); if (s?.dag) { Object.assign(L, nytt(), s); for (const k in L.fangst) { L.fisk[k] = L.fangst[k].n; L.rekord[k] = L.fangst[k].cm; } delete L.fangst; return true; } } catch { } return false; }
+// Bara fliken som öppnades sist får spara. De andra stannar, annars skriver en gammal flik över det man har gjort sedan dess.
+export const flik = { last: false, stanna: null };
+const minFlik = () => { const f = localStorage.getItem(FLIK); if (f && f !== JAG && !flik.last) { flik.last = true; flik.stanna?.(); } return !flik.last; };
+addEventListener('storage', e => { if (e.key === FLIK) try { minFlik(); } catch { } });
+export function ladda() { try { localStorage.setItem(FLIK, JAG); } catch { } try { const s = JSON.parse(localStorage.getItem(NYCKEL) || localStorage.getItem(FORRA)); if (s?.dag) { Object.assign(L, nytt(), s); for (const k in L.fangst) { L.fisk[k] = L.fangst[k].n; L.rekord[k] = L.fangst[k].cm; } delete L.fangst; return true; } } catch { } return false; }
 // hamta: scenen man är i säger var man står.
 export const plats = { hamta: null };
-export function spara() { if (plats.hamta) L.plats = plats.hamta(); try { localStorage.setItem(NYCKEL, JSON.stringify(L)); return true; } catch { return false; } }
+export function spara() { if (plats.hamta) L.plats = plats.hamta(); try { if (!minFlik()) return false; localStorage.setItem(NYCKEL, JSON.stringify(L)); return true; } catch { return false; } }
 export const TAKT = 1.45; // spelminuter per sekund: en dag är ungefär 13 minuter
 export function tick(dt) { if (!tid.stopp) L.min += dt * TAKT; return L.min >= 26 * 60; }
 export const klocka = () => { const m = Math.floor(L.min / 10) * 10 % 1440; return String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
