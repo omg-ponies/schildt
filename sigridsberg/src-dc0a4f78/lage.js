@@ -3,20 +3,21 @@ import { GRODOR } from './saker.js';
 const NYCKEL = 'sigridsberg-spel-1';
 export const VERKTYG = ['hand', 'spade', 'fro', 'kanna', 'spo', 'yxa'];
 export const VED_FAMN = 15, VED_ELD = 3, ELD_TID = 300; // vedträn man orkar bära, vedträn per brasa, minuter den brinner
+export const GRAS_VAXER = 7; // dagar tills klippt gräs har vuxit upp igen
 export const VAXER = { planta: 3, klar: 8 }; // dagar tills ett fällt träd syns igen, och tills det är stort
-const nytt = () => ({ dag: 1, min: 6 * 60 + 30, fro: { radisa: 15, morot: 15, potatis: 10, rag: 20 }, valtFro: 'radisa', vaska: {}, kyl: {}, fisk: {}, frys: {}, rekord: {}, ved: 0, vedbod: 12, eld: {}, falt: {}, tips: {}, akrar: {}, verktyg: 0 });
+const nytt = () => ({ dag: 1, min: 6 * 60 + 30, fro: { radisa: 15, morot: 15, potatis: 10, rag: 20 }, valtFro: 'radisa', vaska: {}, kyl: {}, fisk: {}, frys: {}, rekord: {}, ved: 0, vedbod: 12, eld: {}, falt: {}, tips: {}, akrar: {}, verktyg: 0, fordon: {}, kor: null, klippt: {} });
 export const L = nytt();
 export const tid = { stopp: false };
 export function ladda() { try { const s = JSON.parse(localStorage.getItem(NYCKEL)); if (s?.dag) { Object.assign(L, nytt(), s); for (const k in L.fangst) { L.fisk[k] = L.fangst[k].n; L.rekord[k] = L.fangst[k].cm; } delete L.fangst; return true; } } catch { } return false; }
-// hamta: scenen man är i säger var man står. av: spara inget mer, sidan ska laddas om från början.
-export const plats = { hamta: null, av: false };
-export function spara() { if (plats.av) return false; if (plats.hamta) L.plats = plats.hamta(); try { localStorage.setItem(NYCKEL, JSON.stringify(L)); return true; } catch { return false; } }
-export function borjaOm() { plats.av = true; try { localStorage.removeItem(NYCKEL); } catch { } Object.assign(L, nytt()); }
+// hamta: scenen man är i säger var man står.
+export const plats = { hamta: null };
+export function spara() { if (plats.hamta) L.plats = plats.hamta(); try { localStorage.setItem(NYCKEL, JSON.stringify(L)); return true; } catch { return false; } }
 export const TAKT = 1.45; // spelminuter per sekund: en dag är ungefär 13 minuter
 export function tick(dt) { if (!tid.stopp) L.min += dt * TAKT; return L.min >= 26 * 60; }
 export const klocka = () => { const m = Math.floor(L.min / 10) * 10 % 1440; return String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 export function nyDag() {
-  L.dag++; L.min = 6 * 60; L.eld = {};
+  L.dag++; L.min = 6 * 60; L.eld = {}; L.kor = null;
+  for (const k in L.klippt) if (L.dag - (L.klippt[k] >> 1) >= GRAS_VAXER) delete L.klippt[k];
   for (const k in L.falt) if (L.dag - L.falt[k] >= VAXER.klar) delete L.falt[k];
   for (const k in L.akrar) { const r = L.akrar[k]; if (r.g && r.v && r.d < GRODOR[r.g].dagar) r.d++; r.v = 0; }
 }

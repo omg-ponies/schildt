@@ -1,21 +1,25 @@
 // Allt som ligger ovanpå spelet: klocka, verktyg, väska, frågor och fisket. Vanlig HTML, egna bokstäver.
+import { Bild } from './bas.js';
 import { text, rader } from './text.js';
 import { ikon, GRODOR, FISKAR } from './saker.js';
 import { kartikon, visaKarta } from './karta.js';
-import { L, VERKTYG, klocka, tid, borjaOm } from './lage.js';
+import { L, VERKTYG, klocka, tid } from './lage.js';
+import { ljud } from './ljud.js';
 const $ = i => document.getElementById(i), NAMN = { hand: 'Handen', spade: 'Spaden', kanna: 'Vattenkannan', spo: 'Fiskespöt', yxa: 'Yxan' };
 const bild = (n, k = 3) => { const c = ikon(n); c.className = 'i'; c.style.width = c.style.height = 16 * k + 'px'; return c; };
+const hogtalare = pa => { const b = new Bild(16, 16), k = '#5a3822'; b.r(2, 6, 3, 5, k); for (let i = 0; i < 4; i++) b.r(5 + i, 5 - i, 1, 7 + i * 2, k); if (pa) { b.m(10, 3, ['..x..', 'x..x.', '.x..x', '.x..x', '.x..x', '.x..x', '.x..x', '.x..x', 'x..x.', '..x..'], { x: '#2f7f9c' }); } else { b.l(10, 6, 14, 10, '#c23b30'); b.l(14, 6, 10, 10, '#c23b30'); } return b.duk(); };
 let forra = '';
 export const hud = {
   start() {
     $('hud').hidden = false; $('vaskknapp').append(bild('vaska', 2)); $('vaskknapp').onclick = () => hud.vaska();
     const k = kartikon(); k.className = 'i'; k.style.width = k.style.height = '32px'; $('kartknapp').append(k); $('kartknapp').onclick = () => { $('kartknapp').blur(); hud.karta(); };
+    const h = $('ljudknapp'), rita = () => { const b = hogtalare(ljud.pa); b.className = 'i'; b.style.width = b.style.height = '32px'; h.replaceChildren(b); h.setAttribute('aria-label', ljud.pa ? 'Stäng av ljudet' : 'Sätt på ljudet'); }; rita(); h.onclick = () => { h.blur(); hud.rop(ljud.vaxla() ? 'Ljudet är på' : 'Ljudet är av', 1400, 'ljud'); rita(); }; ljud.borja();
     VERKTYG.forEach((v, i) => { const b = document.createElement('button'); b.className = 'tavla'; b.onclick = e => { b.blur(); hud.valj(i, true); }; $('balk').append(b); });
     hud.balk(); hud.klocka();
   },
   valj(i, klick) {
     if (VERKTYG[i] === 'fro' && L.verktyg === i && klick) { const k = Object.keys(GRODOR); L.valtFro = k[(k.indexOf(L.valtFro) + 1) % k.length]; }
-    L.verktyg = i; hud.balk(); const v = VERKTYG[i]; hud.rop(v === 'fro' ? GRODOR[L.valtFro].namn + ' (tryck igen för nästa)' : NAMN[v], 1300, 'verktyg');
+    ljud.fx('klick'); L.verktyg = i; hud.balk(); const v = VERKTYG[i]; hud.rop(v === 'fro' ? GRODOR[L.valtFro].namn + ' (tryck igen för nästa)' : NAMN[v], 1300, 'verktyg');
   },
   balk() {
     [...$('balk').children].forEach((b, i) => {
@@ -32,7 +36,7 @@ export const hud = {
   oppen: () => !$('ruta').hidden,
   ruta(inne, val) {
     tid.stopp = true; const d = document.createElement('div'); d.className = 'tavla'; d.append(...inne); const v = document.createElement('div'); v.className = 'val';
-    for (const [s, f] of val) { const b = document.createElement('button'); b.append(text(s, 2)); b.onclick = () => { hud.stang(); f?.(); }; v.append(b); }
+    for (const [s, f] of val) { const b = document.createElement('button'); b.append(text(s, 2)); b.onclick = () => { ljud.fx('klick'); hud.stang(); f?.(); }; v.append(b); }
     d.append(v); $('ruta').replaceChildren(d); $('ruta').hidden = false; $('ruta').onclick = e => { if (e.target === $('ruta')) hud.stang(); };
   },
   stang() { $('ruta').hidden = true; tid.stopp = false; },
@@ -45,8 +49,12 @@ export const hud = {
     if (L.ved) g.append(bild('ved', 2), text('Ved', 2), text(L.ved, 2));
     for (const k in L.fisk) if (L.fisk[k]) g.append(bild(k, 2), text(FISKAR[k].namn, 2), text(L.fisk[k] + (k === 'stovel' ? '' : ' (' + L.rekord[k] + ' cm)'), 2));
     const f = document.createElement('div'); f.className = 'rader'; for (const k in GRODOR) f.append(bild('fro-' + k, 2), text(GRODOR[k].namn, 2), text(L.fro[k] || 0, 2));
-    hud.ruta([text('Väskan', 3), g.children.length ? g : text('Inget skördat eller fångat än', 2), text('Frön', 3), f], [['Stäng'], ['Börja om', () => hud.ruta([rader('Börja om från dag 1? Allt sparat försvinner.', 2)], [['Nej'], ['Ja', () => { borjaOm(); location.reload(); }]])]]);
+    hud.ruta([text('Väskan', 3), g.children.length ? g : text('Inget skördat eller fångat än', 2), text('Frön', 3), f], [['Stäng']]);
   },
+  // Medan man kör byts verktygen mot en knapp för att kliva av. andel = klippt gräs i procent, -1 = klipper inte, null = har klivit av.
+  kor(andel, av) {
+    const e = $('korning'); if (andel === null) { e.hidden = true; $('balk').hidden = false; return; } if (av) { $('balk').hidden = true; e.hidden = false; const b = document.createElement('button'), t = document.createElement('div'); b.className = t.className = 'tavla'; b.append(text('Kliv av', 3)); b.onclick = () => { b.blur(); av(); }; e.replaceChildren(t, b); e.dataset.o = ''; }
+    if (e.dataset.o === String(andel)) return; e.dataset.o = andel; const t = e.firstChild; t.hidden = andel < 0; if (andel >= 0) t.replaceChildren(text(`Klippt ${andel} %`, 2)); },
   tips(k, s) { if (L.tips[k]) return; L.tips[k] = 1; hud.rop(s, 5200, 'tips'); }, // sägs bara första gången
   fiske(f) {
     const e = $('fiske'); if (!f) { e.hidden = true; e.replaceChildren(); return; }

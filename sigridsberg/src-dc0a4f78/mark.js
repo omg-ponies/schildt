@@ -39,6 +39,10 @@ function farg(t, X, Y, upp, ner) {
   return F.skog;
 }
 
+export function typVid(X, Y) { // vilken sorts mark en pixel visar, med samma ojämna kanter som i malaBit
+  const o = markPa(klam(X >> 4, 0, V.W - 1), klam(Y >> 4, 0, V.H - 1)); if (HARD.has(o)) return o;
+  const j = markPa(klam((X + (brus(X / 6, Y / 6, 1) - .5) * 13) >> 4, 0, V.W - 1), klam((Y + (brus(X / 6, Y / 6, 2) - .5) * 13) >> 4, 0, V.H - 1)); return HARD.has(j) ? o : j;
+}
 export function malaBit(bx, by) {
   const N = PX + 2, X0 = bx * PX, Y0 = by * PX, typ = new Uint8Array(N * N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {

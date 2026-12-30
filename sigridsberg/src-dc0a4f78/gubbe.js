@@ -2,6 +2,7 @@
 import { T } from './bas.js';
 import { hittaVag } from './vag.js';
 import { hud } from './hud.js';
+import { ljud } from './ljud.js';
 const RIKT = { ner: [0, 1], upp: [0, -1], hoger: [1, 0], vanster: [-1, 0] };
 
 export class Gubbe {
@@ -14,7 +15,7 @@ export class Gubbe {
     sc.input.keyboard.on('keydown', e => {
       if (e.repeat && !/^Arrow|^[wasd]$/i.test(e.key)) return;
       if (e.key === 'Escape' && hud.oppen()) return hud.stang(); if (e.key === 'i') return hud.vaska(); if (e.key === 'm') return hud.karta(); if (hud.oppen()) return;
-      if (/^[1-6]$/.test(e.key)) hud.valj(+e.key - 1, true); if (e.key === ' ' || e.key === 'e' || e.key === 'Enter') { this.stanna(); w.agera(); }
+      if (/^[1-6]$/.test(e.key) && !w.kor?.()) hud.valj(+e.key - 1, true); if (e.key === ' ' || e.key === 'e' || e.key === 'Enter') { this.stanna(); w.agera(); }
     });
     sc.input.on('pointerdown', p => { this.ned = { t: 0, x: p.x, y: p.y, styr: false }; const q = p.positionToCamera(sc.cameras.main); this.ned.jobb = !hud.oppen() && !this.last && !!w.borja?.(q.x, q.y); });
     sc.input.on('pointerup', p => { const n = this.ned; this.ned = null; if (!n || n.styr || n.jobb || hud.oppen()) return; const q = p.positionToCamera(sc.cameras.main); w.tryck(q.x, q.y); });
@@ -55,7 +56,7 @@ export class Gubbe {
   }
   sikta(a, b) { if (Math.abs(a) > Math.abs(b) * 1.05) this.rikt = a > 0 ? 'hoger' : 'vanster'; else if (Math.abs(b) > .001) this.rikt = b > 0 ? 'ner' : 'upp'; }
   rita() {
-    const r = this.rikt, d = r === 'ner' ? 0 : r === 'upp' ? 1 : 2, i = this.gang ? (Math.floor(this.gang * 8) % 4 + 1) % 4 : 0;
+    const r = this.rikt, d = r === 'ner' ? 0 : r === 'upp' ? 1 : 2, i = this.gang ? (Math.floor(this.gang * 8) % 4 + 1) % 4 : 0; if (i !== this.bi && (this.bi = i) & 1) ljud.fx('steg', this.w.yta?.(this.tx, this.ty));
     this.s.setFrame(d * 4 + i).setFlipX(r === 'vanster').setPosition(Math.round(this.x), Math.round(this.y) + 1).setDepth(this.y); this.skugga.setPosition(Math.round(this.x), Math.round(this.y));
   }
 }

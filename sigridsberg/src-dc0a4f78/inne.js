@@ -6,6 +6,7 @@ import { hud } from './hud.js';
 import { Gubbe } from './gubbe.js';
 import { zooma, somna } from './gemensamt.js';
 import { MOBLER, ELDSTAD, ritaMobel, ritaFast, ritaTrave, fastBild } from './mobler.js';
+import { ljud } from './ljud.js';
 import { oppnaKyl, oppnaFrys, oppnaVedbod, elda } from './forrad.js';
 
 const STIL = { // [golv, vägg, list]
@@ -28,7 +29,7 @@ export class Inne extends Phaser.Scene {
     const fasta = ritaFast(this, p); for (const m of this.mobler) { const k = `mob-${m.slag}-${m.w}-${m.h}`; if (!this.textures.exists(k)) this.textures.addCanvas(k, ritaMobel(m.slag, m.w, m.h)); m.b = this.add.image(m.x * T, (m.y + m.h) * T, k).setOrigin(0, 1).setDepth(m.slag === 'matta' ? -3 : (m.y + m.h) * T - 3); }
     this.sakerna(fasta);
     let x, y, rikt; if (d.ruta) [[x, y], rikt] = [d.ruta, d.rikt]; else { const r = p.dorrar.find(q => q.id === d.dorr).rutor, m = r[r.length >> 1], s = [[0, -1, 'upp'], [0, 1, 'ner'], [1, 0, 'hoger'], [-1, 0, 'vanster']].find(([a, b]) => [1, 3].includes(this.kod(m[0] + a, m[1] + b))); x = m[0] + s[0]; y = m[1] + s[1]; rikt = s[2]; }
-    this.g = new Gubbe(this, x, y, { fri, W: p.bredd, H: p.hojd, fart: 76, tryck: (a, b) => this.tryck(a, b), agera: () => this.agera() }, rikt); this.fri = fri; plats.hamta = () => ({ inne: { hus: d.hus, vaning: d.vaning, ruta: this.bad ? [this.bad.x >> 4, this.bad.y - 2 >> 4] : [this.g.tx, this.g.ty], rikt: this.g.rikt } }); this.start = [x, y]; this.pa = this.kod(x, y);
+    this.g = new Gubbe(this, x, y, { fri, W: p.bredd, H: p.hojd, fart: 76, tryck: (a, b) => this.tryck(a, b), agera: () => this.agera(), yta: () => 'tra' }, rikt); this.fri = fri; plats.hamta = () => ({ inne: { hus: d.hus, vaning: d.vaning, ruta: this.bad ? [this.bad.x >> 4, this.bad.y - 2 >> 4] : [this.g.tx, this.g.ty], rikt: this.g.rikt } }); this.start = [x, y]; this.pa = this.kod(x, y);
     this.natt = this.add.rectangle(-600, -600, 2400, 2400, 0xffffff).setOrigin(0).setDepth(1e6).setBlendMode(Phaser.BlendModes.MULTIPLY);
     zooma(this); this.omstorlek(); this.cameras.main.setBackgroundColor('#1b1a22').setRoundPixels(true).fadeIn(220, 26, 36, 41);
     if (d.dorr) hud.rop(h.namn + ({ B06K: ', stallet', B06E: ', logen' }[d.hus + d.vaning] || ''), 1900, 'hus');
@@ -51,7 +52,7 @@ export class Inne extends Phaser.Scene {
     for (const [, X, Y, a, b] of r.sort((p, q) => p[0] - q[0])) if (g.gaTill(X, Y, () => { g.vand(a, b); s.gor(); })) return true; return false;
   }
   bada(m) {
-    if (!brinner('B09-E-ugn')) return hud.rop('Bastun är kall. Elda i ugnen först', 2400, 'bad'); const g = this.g; g.stanna(); g.last = true; this.bad = { t: 0, x: g.x, y: g.y, anga: 0 }; g.x = (m.x + m.w / 2) * T; g.y = (m.y + m.h) * T - 1; g.rikt = 'ner'; g.gang = 0; g.rita(); hud.rop('Du kastar på en skopa vatten', 2200, 'bad');
+    if (!brinner('B09-E-ugn')) return hud.rop('Bastun är kall. Elda i ugnen först', 2400, 'bad'); const g = this.g; g.stanna(); g.last = true; this.bad = { t: 0, x: g.x, y: g.y, anga: 0 }; g.x = (m.x + m.w / 2) * T; g.y = (m.y + m.h) * T - 1; g.rikt = 'ner'; g.gang = 0; g.rita(); ljud.fx('loyly'); hud.rop('Du kastar på en skopa vatten', 2200, 'bad');
   }
   badar(dt) {
     const b = this.bad; b.t += dt; b.anga -= dt; L.min += dt * 9; // en stund i bastun går fort
@@ -86,7 +87,7 @@ export class Inne extends Phaser.Scene {
     for (let y = 1; y < p.hojd; y++) for (let x = 0; x < p.bredd; x++) if (K(x, y - 1) === 5 && rum(K(x, y))) for (let j = 0; j < 26; j++) for (let i = 0; i < T; i++) if (rum(K((x * T + i + (j >> 1)) >> 4, y + (j >> 4)))) b.p(x * T + i + (j >> 1), (y + 1) * T + j + 2, '#fff0b8', 40); // solen genom fönstret
     return b.duk();
   }
-  ut(id) { if (this.g.last) return; this.g.last = true; const d = this.h.dorrar.find(q => q.id === id), c = this.cameras.main; c.fadeOut(170, 26, 36, 41); c.once('camerafadeoutcomplete', () => { this.scene.stop(); this.scene.run('ute', { ruta: d.utanfor, rikt: d.vetter }); }); }
+  ut(id) { if (this.g.last) return; this.g.last = true; const d = this.h.dorrar.find(q => q.id === id), c = this.cameras.main; c.fadeOut(170, 26, 36, 41); c.once('camerafadeoutcomplete', () => { ljud.fx('dorr'); this.scene.stop(); this.scene.run('ute', { ruta: d.utanfor, rikt: d.vetter }); }); }
   byt() { if (this.g.last) return; this.g.last = true; const c = this.cameras.main; c.fadeOut(200, 26, 36, 41); c.once('camerafadeoutcomplete', () => this.scene.restart({ hus: this.d.hus, vaning: this.tr.till, ruta: this.tr.fram, rikt: this.tr.rikt })); }
   sov() { this.g.stanna(); hud.ruta([hud_text('Sova till i morgon?')], [['Ja', () => { this.g.last = true; somna(this); }], ['Inte än']]); }
   sangVid(x, y) { return this.mobler.find(m => m.slag === 'sang' && this.d.hus === 'B01' && x >= m.x && x < m.x + m.w && y >= m.y - 1 && y < m.y + m.h); }
@@ -97,7 +98,7 @@ export class Inne extends Phaser.Scene {
   }
   agera() { const [x, y] = this.g.fram; if (this.g.last) return; if (this.sangVid(x, y)) return this.sov(); this.sakVid(x, y)?.gor(); }
   update(_, ms) {
-    const dt = Math.min(.05, ms / 1000), g = this.g; if (tick(dt) && !g.last) { g.last = true; return somna(this, true); } g.uppdatera(dt); this.brinna(dt); if (this.bad) this.badar(dt); hud.klocka();
+    const dt = Math.min(.05, ms / 1000), g = this.g; if (tick(dt) && !g.last) { g.last = true; return somna(this, true); } g.uppdatera(dt); this.brinna(dt); if (this.bad) this.badar(dt); hud.klocka(); ljud.varld({ ute: false, morker: ljus().morker, eld: this.eldar.reduce((a, e) => e.pa ? Math.max(a, .35 + .65 * Math.max(0, 1 - Math.hypot(e.sken.x - g.x, e.sken.y - g.y) / 170)) : a, 0) });
     const k = this.kod(g.tx, g.ty); if (k !== this.pa) { this.pa = k; if (k === 4) { const d = this.p.dorrar.find(d => d.slag === 'ytterdorr' && d.rutor.some(r => r[0] === g.tx && r[1] === g.ty)); if (d) this.ut(d.id); } else if (k === 6 && this.tr) this.byt(); }
     const l = ljus(), c = q => Math.round(255 - (255 - q) * .45); this.natt.setFillStyle(c(l.r) << 16 | c(l.g) << 8 | c(l.b));
   }
