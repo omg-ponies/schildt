@@ -9,7 +9,7 @@ function bygg(k) {
   c = k; ut = c.createGain(); ut.gain.value = .8; const g = c.createDynamicsCompressor(); g.threshold.value = -14; g.ratio.value = 6; ut.connect(g); g.connect(c.destination);
   brus = c.createBuffer(1, c.sampleRate * 3, c.sampleRate); const d = brus.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1;
   const slinga = (typ, f, q, lfo, djup) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), v = c.createGain(), n = c.createGain(), o = c.createOscillator(), m = c.createGain(); s.buffer = brus; s.loop = true; b.type = typ; b.frequency.value = f; b.Q.value = q; n.gain.value = 0; v.gain.value = 1 - djup; o.frequency.value = lfo; m.gain.value = djup; o.connect(m); m.connect(v.gain); s.connect(b); b.connect(v); v.connect(n); n.connect(ut); s.start(0, R() * 2); o.start(); return n.gain; };
-  lager = { vatten: slinga('lowpass', 520, .4, .17, .45), krus: slinga('bandpass', 1500, .8, .29, .5), vind: slinga('bandpass', 330, .5, .07, .5), eld: slinga('lowpass', 260, .5, 1.7, .2) };
+  lager = { vatten: slinga('lowpass', 520, .4, .17, .45), krus: slinga('bandpass', 1500, .8, .29, .5), vind: slinga('bandpass', 330, .5, .07, .5), eld: slinga('lowpass', 260, .5, 1.7, .2), regn: slinga('bandpass', 4200, .35, .11, .15), tak: slinga('bandpass', 820, .5, .23, .2) };
   const a = c.createOscillator(), b = c.createOscillator(), f = c.createBiquadFilter(), p = c.createGain(), h = c.createOscillator(), hg = c.createGain(), v = c.createGain(), w = c.createBufferSource(), wf = c.createBiquadFilter(), wg = c.createGain(); // motorn: två toner som puttrar genom ett filter, och knivarnas vin
   a.type = 'sawtooth'; b.type = 'square'; f.type = 'lowpass'; f.Q.value = 1.2; p.gain.value = .62; h.type = 'sine'; hg.gain.value = .38; h.connect(hg); hg.connect(p.gain); v.gain.value = 0; a.connect(f); b.connect(f); f.connect(p); p.connect(v); v.connect(ut); w.buffer = brus; w.loop = true; wf.type = 'bandpass'; wf.Q.value = 2.5; wg.gain.value = 0; w.connect(wf); wf.connect(wg); wg.connect(ut); for (const o of [a, b, h, w]) o.start(); mot = { a, b, h, f, v, wf, wg };
 }
@@ -50,11 +50,11 @@ export const ljud = {
   motor(id, fart = 0, klipper = false) {
     if (!c) return; if (!id) { mot0(mot.v.gain, 0, .1); mot0(mot.wg.gain, 0, .1); return; } const k = id === 'K04', f = k ? 58 + fart * 12 - (klipper ? 5 : 0) : 42 + fart * 74; mot0(mot.a.frequency, f, .08); mot0(mot.b.frequency, f / 2, .08); mot0(mot.h.frequency, f / (k ? 2 : 4), .08); mot0(mot.f.frequency, (k ? 420 : 300) + fart * (k ? 160 : 900), .08); mot0(mot.v.gain, (k ? .08 : .07) + fart * .06, .1); mot0(mot.wf.frequency, klipper ? 1250 : 900, .1); mot0(mot.wg.gain, k ? (klipper ? .16 : .05) : fart * .025, .08);
   },
-  varld({ ute, vatten = 0, skog = 0, morker = 0, eld = 0, motor = false }) { // det som hörs hela tiden; anropas varje bildruta
+  varld({ ute, vatten = 0, skog = 0, morker = 0, eld = 0, motor = false, regn = 0 }) { // det som hörs hela tiden; anropas varje bildruta
     if (!spelar()) return; const t = performance.now() / 1000; if (t - sist < .12) return; const d = Math.min(1, t - sist); sist = t; const w = ute ? 1 : .12, m = motor ? .45 : 1;
-    mot0(lager.vatten, vatten * .4 * w * m, .5); mot0(lager.krus, vatten * vatten * .05 * w * m, .5); mot0(lager.vind, (ute ? .11 + skog * .09 : .015) * m, .8); mot0(lager.eld, eld * .28, .3);
+    mot0(lager.vatten, vatten * .4 * w * m, .5); mot0(lager.krus, vatten * vatten * .05 * w * m, .5); mot0(lager.vind, (ute ? .11 + skog * .09 : .015) * m, .8); mot0(lager.eld, eld * .28, .3); mot0(lager.regn, regn * (ute ? .13 : .025) * m, .8); mot0(lager.tak, regn * (ute ? .05 : .16) * m, .8); if (!ute && regn > .3 && R() < .5) ton(900 + R() * 900, 500, .025, .02 * regn, 'triangle', R() * .1);
     if (eld && (knaster -= d) < 0) { knaster = .06 + R() * .5; sus(1400 + R() * 2800, 900, .012 + R() * .025, eld * (.05 + R() * .16), 1.5, 0, 'bandpass', .001); }
-    if ((fagel -= d) < 0 && morker < .35) { fagel = 2.5 + R() * 6.5; const v = (.025 + R() * .055) * (ute ? 1 : .2) * m, s = R() * 1.6 - .8; if (vatten > .35 && R() < .4) mas(v * .8, s); else FAGLAR[R() * FAGLAR.length | 0](v, s); }
-    if ((natt -= d) < 0 && morker > .5) { natt = 1.1 + R() * 2.2; if (ute && skog > .3 && R() < .05) uggla(.05, R() - .5); else if (ute) syrsa(.02 + R() * .02, R() * 1.4 - .7); }
+    if ((fagel -= d) < 0 && morker < .35 && regn < .3) { fagel = 2.5 + R() * 6.5; const v = (.025 + R() * .055) * (ute ? 1 : .2) * m, s = R() * 1.6 - .8; if (vatten > .35 && R() < .4) mas(v * .8, s); else FAGLAR[R() * FAGLAR.length | 0](v, s); }
+    if ((natt -= d) < 0 && morker > .5 && regn < .3) { natt = 1.1 + R() * 2.2; if (ute && skog > .3 && R() < .05) uggla(.05, R() - .5); else if (ute) syrsa(.02 + R() * .02, R() * 1.4 - .7); }
   },
 };

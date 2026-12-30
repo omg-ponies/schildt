@@ -10,6 +10,7 @@ import { ljud } from './ljud.js';
 import { oppnaKyl, oppnaFrys, oppnaVedbod, elda } from './forrad.js';
 import { kokbok, servera, fartAv } from './mat.js';
 import { badkladd, taPaBadklader } from './bad.js';
+import { vader, regna } from './vader.js';
 
 const STIL = { // [golv, vägg, list]
   B01: ['#b98a55', '#d9d3bd', '#8fa3a0'], B02: ['#a87c4c', '#c9d2c0', '#8a9a86'], B03: ['#b48755', '#dccfb4', '#a5805a'], B04: ['#8d7355', '#a98460', '#7b5b3e'], B06: ['#8a7152', '#8f6f50', '#6b4f36'],
@@ -108,7 +109,7 @@ export class Inne extends Phaser.Scene {
   }
   agera() { if (this.bad) return this.skopa(); const [x, y] = this.g.fram; if (this.g.last) return; if (this.sangVid(x, y)) return this.sov(); this.sakVid(x, y)?.gor(); }
   update(_, ms) {
-    const dt = Math.min(.05, ms / 1000), g = this.g; if (tick(dt) && !g.last) { g.last = true; return somna(this, true); } g.w.fart = 76 * fartAv(); g.uppdatera(dt); this.brinna(dt); if (this.bad) this.badar(dt); if (this.kok) this.kokar(dt); hud.klocka(); ljud.varld({ ute: false, morker: ljus().morker, eld: this.eldar.reduce((a, e) => e.pa ? Math.max(a, .35 + .65 * Math.max(0, 1 - Math.hypot(e.sken.x - g.x, e.sken.y - g.y) / 170)) : a, 0) });
+    const dt = Math.min(.05, ms / 1000), g = this.g; if (tick(dt) && !g.last) { g.last = true; return somna(this, true); } g.w.fart = 76 * fartAv(); g.uppdatera(dt); this.brinna(dt); if (this.bad) this.badar(dt); if (this.kok) this.kokar(dt); hud.klocka(); regna(); ljud.varld({ ute: false, regn: vader().regn, morker: ljus().morker, eld: this.eldar.reduce((a, e) => e.pa ? Math.max(a, .35 + .65 * Math.max(0, 1 - Math.hypot(e.sken.x - g.x, e.sken.y - g.y) / 170)) : a, 0) });
     const k = this.kod(g.tx, g.ty); if (k !== this.pa) { this.pa = k; if (k === 4) { const d = this.p.dorrar.find(d => d.slag === 'ytterdorr' && d.rutor.some(r => r[0] === g.tx && r[1] === g.ty)); if (d) this.ut(d.id); } else if (k === 6 && this.tr) this.byt(); }
     const l = ljus(), c = q => Math.round(255 - (255 - q) * .45); this.natt.setFillStyle(c(l.r) << 16 | c(l.g) << 8 | c(l.b));
   }

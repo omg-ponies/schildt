@@ -17,6 +17,8 @@ import { Vagn } from './vagn.js';
 import { Stockar } from './stock.js';
 import { Bad } from './bad.js';
 import { trottna, fartAv } from './mat.js';
+import { Vader, vader, regna } from './vader.js';
+import { Grill, GRILL } from './grill.js';
 const { GRODOR, FISKAR } = S, NATT = 1e6, SKORSTEN = [['B01', 61, -50], ['B02', 40, 15], ['B03', 97, -58], ['B09', 25, -47]], LYSER = new Set(['B01', 'B02', 'B03']);
 const MOT = { ner: 'upp', upp: 'ner', hoger: 'vanster', vanster: 'hoger' };
 
@@ -35,7 +37,7 @@ export class Ute extends Phaser.Scene {
     this.lykta = this.add.image(0, 0, 'glod').setDepth(NATT + 1).setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc070).setScale(1.6).setAlpha(0);
     this.lina = this.add.graphics().setDepth(NATT - 1); this.flot = this.add.image(0, 0, this.lagg('flote', () => new Bild(5, 6).r(1, 0, 3, 3, '#d8452f').r(1, 3, 3, 2, '#f5f0e2').duk())).setVisible(false).setDepth(NATT - 1);
     const s = V.objekt.start; this.g = new Gubbe(this, s.x, s.y, { fri, W: V.W, H: V.H, fart: 88, vidSteg: (x, y, g) => this.bad.steg(x, y) || !this.bad.i && this.vidDorr(x, y, g), tryck: (x, y) => this.tryck(x, y), agera: () => this.agera(), borja: (x, y) => this.borja(x, y), dra: (x, y) => this.dra(x, y), avbryt: () => this.avbryt(), kor: () => !!this.kor, yta: (x, y) => { if (this.bad?.i) return 'vatten'; const m = markPa(x, y); return m === 7 || m === 8 || m === 6 ? 'grus' : m === 9 ? 'tra' : 'gras'; } }, 'upp');
-    this.stock = new Stockar(this); this.bad = new Bad(this);
+    this.stock = new Stockar(this); this.bad = new Bad(this); this.grill = new Grill(this); this.vadret = new Vader(this, NATT);
     this.stralen = this.add.image(0, 0, 'glod').setDepth(NATT + 1).setBlendMode(Phaser.BlendModes.ADD).setTint(0xffe6a8).setAlpha(0);
     this.yxan = this.add.image(0, 0, 'ik-yxa').setOrigin(.3, .85).setDepth(NATT - 2).setVisible(false); this.roken = Array.from({ length: 28 }, () => this.add.image(0, 0, 'rok').setDepth(NATT - 3).setVisible(false));
     const c = this.cameras.main; c.setBounds(0, 0, V.W * T, V.H * T + 90).setRoundPixels(true); zooma(this); c.startFollow(this.g.s, true, .16, .16, 0, 12);
@@ -44,7 +46,7 @@ export class Ute extends Phaser.Scene {
   kom(d) {
     plats.hamta = () => (this.kor?.spara(), { ute: { ruta: this.bad.i || this.bad.hopp ? this.bad.land : [this.g.tx, this.g.ty], rikt: this.g.rikt } });
     if (d?.ruta) { this.g.x = d.ruta[0] * T + 8; this.g.y = d.ruta[1] * T + 11; this.g.rikt = d.rikt || 'ner'; }
-    this.stock.sluta(); this.stock.bar = null; this.stock.rita(); this.bad.sluta(); this.g.stanna(); this.g.last = false; this.g.ned = null; this.g.rita(); this.slutaFiska(); this.avbryt(); this.slutaHugga(); this.ritaAkrar(); this.klipp.ritaAllt(); for (const i of this.trad.keys()) this.ritaTrad(i); zooma(this); const c = this.cameras.main; c.centerOn(this.g.x, this.g.y); c.fadeIn(260, 26, 36, 41); this.bytGrannar(true); this.malaKo(99);
+    this.stock.sluta(); this.stock.bar = null; this.stock.rita(); this.bad.sluta(); this.grill.sluta(); this.g.stanna(); this.g.last = false; this.g.ned = null; this.g.rita(); this.slutaFiska(); this.avbryt(); this.slutaHugga(); this.ritaAkrar(); this.klipp.ritaAllt(); for (const i of this.trad.keys()) this.ritaTrad(i); zooma(this); const c = this.cameras.main; c.centerOn(this.g.x, this.g.y); c.fadeIn(260, 26, 36, 41); this.bytGrannar(true); this.malaKo(99);
     if (L.kor && this.fordon[L.kor]) { this.kor = this.fordon[L.kor]; this.kor.stig(true); }
     this.input.keyboard.resetKeys();
   }
@@ -151,13 +153,14 @@ export class Ute extends Phaser.Scene {
   korTill(x, y) { let m = null; for (let d = 0; d < 6 && !m; d++) for (let a = -d; a <= d; a++) for (let c = -d; c <= d; c++) if (Math.max(Math.abs(a), Math.abs(c)) === d && fri(x + a, y + c) && markPa(x + a, y + c) !== 9 && (!m || Math.hypot(a, c) < Math.hypot(m[0] - x, m[1] - y))) m = [x + a, y + c]; if (m && this.kor.till(...m)) this.mark(...m); else hud.rop('Dit går det inte att köra', 1700, 'kor'); }
   lyssna(dt, morker) { // hur nära vattnet och skogen man är
     const h = this.hor, g = this.g; if ((h.t -= dt) < 0) { h.t = .5; let v = 99, s = 0; for (let y = -26; y <= 26; y += 2) for (let x = -26; x <= 26; x += 2) { const m = markPa(g.tx + x, g.ty + y), d = Math.hypot(x, y); if ((m === 1 || m === 2) && g.tx + x >= 0 && g.ty + y >= 0 && d < v) v = d; if (m === 5 && d < 12) s++; } h.vatten = klam(1 - v / 26, 0, 1); h.skog = klam(s / 70, 0, 1); this.kannIgen(); }
-    ljud.varld({ ute: true, vatten: h.vatten, skog: h.skog, morker, motor: !!this.kor });
+    ljud.varld({ ute: true, vatten: h.vatten, skog: h.skog, morker, motor: !!this.kor, regn: vader().regn, eld: brinner('grill') ? klam(1 - Math.hypot(g.x - this.grill.x, g.y - this.grill.y) / 120, 0, 1) * .5 : 0 }); if (regna()) this.ritaAkrar();
   }
   kannIgen() { // första gången man kommer fram: husets namn, eller vad man kan göra här. En sak i taget
     const g = this.g, nu = this.time.now; if (hud.oppen() || this.fisk || this.hugger || nu < (this.tipsNast || 0)) return; const sag = (k, s, ms) => { if (L.tips[k]) return false; L.tips[k] = 1; this.tipsNast = nu + ms + 600; hud.rop(s, ms, 'tips'); return true; };
     for (const h of V.objekt.hus) if (Math.hypot(Math.max(h.x - g.tx, 0, g.tx - h.x - h.w + 1), Math.max(h.y - g.ty, 0, g.ty - h.y - h.h + 1)) < 4.5 && sag('hus-' + h.id, h.namn, 2600)) return; if (this.kor) { if (this.kor.id === 'K01' && !L.slap && Math.hypot(this.vagn.x - this.kor.x, this.vagn.y - this.kor.y) < 150) sag('vagn', matchMedia('(pointer: coarse)').matches ? 'Backa in mot timmervagnens drag så hakar den på. Håll fingret nära bakom fyrhjulingen för att backa' : 'Backa in mot timmervagnens drag så hakar den på. Håll musen nära bakom fyrhjulingen, eller Shift och pilen bakåt', 6500); return; }
     if (L.stockar.length && !this.stock.bar && L.stockar.some(s => Math.hypot(s[0] - g.x, s[1] - g.y) < 60) && sag('stock', 'Tryck på stocken med handen och bär den till timmervagnen, eller hugg upp den med yxan', 6000)) return;
     const nara = id => { const f = this.fordon[id]; return f && Math.hypot(f.x - g.x, f.y - g.y) < 78; }; if (nara('K01') && sag('fyrhjuling', 'Tryck på fyrhjulingen så får du köra', 4600) || nara('K04') && sag('klippare', 'Tryck på åkgräsklipparen och klipp gräsmattan', 4600)) return;
+    if (Math.hypot(g.x - this.grill.x, g.y - this.grill.y) < 66 && sag('grill', 'Tryck på grillen så kan du grilla fisken du fångat', 4600)) return;
     if (markPa(g.tx, g.ty) === 9) sag('brygga', 'Ta fiskespöet och tryck på vattnet, eller hoppa i med handen vald', 5200); else if (arAker(g.tx, g.ty) && !Object.keys(L.akrar).length) sag('aker', 'Här går det att odla. Gräv med spaden, så och vattna', 5200);
   }
   // ---- att göra saker ----
@@ -204,7 +207,7 @@ export class Ute extends Phaser.Scene {
   }
   roka(dt) { // rök ur skorstenen där det brinner
     const v = this.cameras.main.worldView; this.rokT = (this.rokT || 0) - dt;
-    if (this.rokT < 0) { this.rokT = .34; for (const [id, x, y] of SKORSTEN) { if (!Object.keys(L.eld).some(k => k.startsWith(id) && brinner(k))) continue; const h = V.objekt.hus.find(h => h.id === id), X = h.x * T + x, Y = h.y * T + y; if (X < v.x - 60 || X > v.right + 60 || Y < v.y - 20 || Y > v.bottom + 90) continue; const p = this.roken.find(p => !p.visible); if (p) { p.liv = 0; p.sx = X; p.sy = Y; p.f = Math.random(); p.setVisible(true); } } }
+    if (this.rokT < 0) { this.rokT = .34; const rok = (X, Y) => { if (X < v.x - 60 || X > v.right + 60 || Y < v.y - 20 || Y > v.bottom + 90) return; const p = this.roken.find(p => !p.visible); if (p) { p.liv = 0; p.sx = X; p.sy = Y; p.f = Math.random(); p.setVisible(true); } }; if (brinner('grill')) rok(this.grill.x, this.grill.y - 18); for (const [id, x, y] of SKORSTEN) { if (!Object.keys(L.eld).some(k => k.startsWith(id) && brinner(k))) continue; const h = V.objekt.hus.find(h => h.id === id); rok(h.x * T + x, h.y * T + y); } }
     for (const p of this.roken) if (p.visible) { p.liv += dt / 3; if (p.liv >= 1) { p.setVisible(false); continue; } p.setPosition(Math.round(p.sx + p.liv * (16 + p.f * 14) + Math.sin(p.liv * 7 + p.f * 6) * 3), Math.round(p.sy - p.liv * 52)).setScale(.5 + p.liv * 1.5).setAlpha(.8 * (1 - p.liv) * Math.min(1, p.liv * 8)); }
   }
   vidDorr(x, y, g) {
@@ -222,7 +225,7 @@ export class Ute extends Phaser.Scene {
     ljud.fx('dorr'); c.once('camerafadeoutcomplete', () => { this.scene.sleep(); this.scene.run('inne', { hus: hus.id, vaning: dorr.vaning, dorr: dorr.id }); });
   }
   tryck(px, py) {
-    if (this.kor) return this.korTryck(px, py); if (this.bad.i || this.bad.hopp) return this.bad.tryck(px, py); if (this.stock.kap) return this.stock.sluta(); if (this.stock.bar && Math.abs(px - this.g.x) < 10 && py > this.g.y - 30 && py < this.g.y + 4) return this.stock.slapp(); if (!this.fisk && !this.hugger && this.vagn.nara(px, py)) return this.vagnTryck(); if (this.fisk) return this.fiskeTryck(); if (this.hugger) return; for (const k in this.fordon) if (this.fordon[k].nara(px, py) && this.gaTillFordon(this.fordon[k])) return; const x = Math.floor(px / T), y = Math.floor(py / T), g = this.g, v = VERKTYG[L.verktyg], st = !this.stock.bar && this.stock.vid(px, py); if (st) return this.stock.tryck(st, v === 'yxa'); if (v !== 'spo' && !this.stock.bar && this.bad.vill(x, y)) return this.mark(x, y); if (v === 'yxa') { const q = this.tradVid(px, py); if (q) return this.hugg(q); }
+    if (this.kor) return this.korTryck(px, py); if (this.bad.i || this.bad.hopp) return this.bad.tryck(px, py); if (this.stock.kap) return this.stock.sluta(); if (this.stock.bar && Math.abs(px - this.g.x) < 10 && py > this.g.y - 30 && py < this.g.y + 4) return this.stock.slapp(); if (!this.fisk && !this.hugger && this.vagn.nara(px, py)) return this.vagnTryck(); if (!this.fisk && !this.hugger && this.grill.vid(px, py)) { this.stock.slapp(); if (this.grill.ga()) return; } if (this.fisk) return this.fiskeTryck(); if (this.hugger) return; for (const k in this.fordon) if (this.fordon[k].nara(px, py) && this.gaTillFordon(this.fordon[k])) return; const x = Math.floor(px / T), y = Math.floor(py / T), g = this.g, v = VERKTYG[L.verktyg], st = !this.stock.bar && this.stock.vid(px, py); if (st) return this.stock.tryck(st, v === 'yxa'); if (v !== 'spo' && !this.stock.bar && this.bad.vill(x, y)) return this.mark(x, y); if (v === 'yxa') { const q = this.tradVid(px, py); if (q) return this.hugg(q); }
     const b = this.hus.filter(b => b.visible && b.hus.dorrar.length && py < b.depth + 1 && py > b.y - b.height + 6 && px > b.x + 6 && px < b.x + b.width - 6).sort((a, c) => c.depth - a.depth)[0];
     if (b) { const d = b.hus.dorrar.map(d => [Math.hypot(d.ruta[0] * T + 8 - px, d.ruta[1] * T + 4 - py) + (d.vetter === 'ner' ? 0 : 14), d]).sort((a, c) => a[0] - c[0])[0][1]; if (g.gaTill(...d.utanfor, () => this.gaIn({ hus: b.hus, dorr: d }))) return this.mark(...d.utanfor); }
     const r = L.akrar[y * V.W + x], nara = Math.max(Math.abs(x - g.tx), Math.abs(y - g.ty)) <= 1; if (v === 'hand' && r?.g && nara) { g.stanna(); g.vand(x, y); return this.gor(x, y); }
@@ -233,7 +236,7 @@ export class Ute extends Phaser.Scene {
   }
   mark(x, y) { this.ring?.destroy(); const r = this.ring = this.add.image(x * T + 8, y * T + 9, 'ring').setDepth(-.5); this.tweens.add({ targets: r, scale: .5, alpha: 0, duration: 480, onComplete: () => r.destroy() }); }
   agera() {
-    if (this.kor) return this.klivAv(); if (this.bad.i || this.bad.hopp) return; if (this.stock.kap) return this.stock.sluta(); if (this.fisk) return this.fiskeTryck(); if (this.g.last) return; const g = this.g, [x, y] = g.fram, d = dorrPa(x, y), fid = V.fordon.get(y * V.W + x), fo = this.fordon[fid]; if (fid === 'K02') return this.vagnTryck(); if (this.stock.bar) return this.stock.slapp(); const st = this.stock.vid(x * T + 8, y * T + 8) || this.stock.vid(g.x, g.y - 4); if (st) return this.stock.tryck(st, VERKTYG[L.verktyg] === 'yxa'); if (fo) return this.klivPa(fo); if (d && d.dorr.utanfor[0] === g.tx && d.dorr.utanfor[1] === g.ty) return this.gaIn(d);
+    if (this.kor) return this.klivAv(); if (this.bad.i || this.bad.hopp) return; if (this.stock.kap) return this.stock.sluta(); if (this.fisk) return this.fiskeTryck(); if (this.g.last) return; const g = this.g, [x, y] = g.fram, d = dorrPa(x, y), fid = V.fordon.get(y * V.W + x), fo = this.fordon[fid]; if (fid === 'K02') return this.vagnTryck(); if (x === GRILL[0] && y === GRILL[1]) { this.stock.slapp(); return this.grill.anvand(); } if (this.stock.bar) return this.stock.slapp(); const st = this.stock.vid(x * T + 8, y * T + 8) || this.stock.vid(g.x, g.y - 4); if (st) return this.stock.tryck(st, VERKTYG[L.verktyg] === 'yxa'); if (fo) return this.klivPa(fo); if (d && d.dorr.utanfor[0] === g.tx && d.dorr.utanfor[1] === g.ty) return this.gaIn(d);
     if (VERKTYG[L.verktyg] === 'spo') { const dx = x - g.tx, dy = y - g.ty; for (let i = 3; i > 0; i--) if (arVatten(g.tx + dx * i, g.ty + dy * i) && this.kast(g.tx + dx * i, g.ty + dy * i)) return; return hud.rop(markPa(g.tx, g.ty) === 9 ? 'Vänd dig mot vattnet' : 'Fiska gör man från bryggan', 2200, 'spo'); }
     if (VERKTYG[L.verktyg] === 'yxa') { const q = this.trad.get(y * V.W + x); return q ? this.hugg(q) : hud.rop('Ställ dig intill ett träd', 1800, 'yxa'); }
     if (VERKTYG[L.verktyg] === 'hand' && arVatten(x, y) && this.bad.vill(x, y)) return; const n = this.namn.get(y * V.W + x); if (n && !fri(x, y)) return hud.rop(n[0].toUpperCase() + n.slice(1), 2200, 'namn'); const h = L.akrar[g.ty * V.W + g.tx]; if (!arAker(x, y) && h) return this.gor(g.tx, g.ty); this.gor(x, y);
@@ -256,7 +259,7 @@ export class Ute extends Phaser.Scene {
   brygga(x, y) { let b = null; for (let j = y - 14; j < y + 15; j++) for (let i = x - 30; i < x + 31; i++) if (markPa(i, j) === 9 && fri(i, j) && [[0, 1], [1, 0], [-1, 0], [0, -1]].some(([a, c]) => arVatten(i + a, j + c))) { const d = Math.hypot(i - x, j - y); if (!b || d < b[2]) b = [i, j, d]; } return b; }
   kast(x, y) {
     const g = this.g; if (markPa(g.tx, g.ty) !== 9 || !arVatten(x, y)) return false; const d = Math.hypot(x - g.tx, y - g.ty); if (d > 5.5) return false;
-    g.stanna(); g.vand(x, y); g.last = true; this.fisk = { l: 'vantar', t: 1.6 + Math.random() * 5, x: x * T + 8, y: y * T + 8 }; ljud.fx('kast'); this.flot.setVisible(true).setPosition(g.x, g.y - 18); this.tweens.add({ targets: this.flot, x: this.fisk.x, y: this.fisk.y, duration: 340, ease: 'Quad.easeOut', onComplete: () => { ljud.fx('plask'); this.stank(x, y, 0xe6f3f3); } }); return true;
+    g.stanna(); g.vand(x, y); g.last = true; this.fisk = { l: 'vantar', t: (1.6 + Math.random() * 5) * (1 - vader().regn * .45), x: x * T + 8, y: y * T + 8 }; ljud.fx('kast'); this.flot.setVisible(true).setPosition(g.x, g.y - 18); this.tweens.add({ targets: this.flot, x: this.fisk.x, y: this.fisk.y, duration: 340, ease: 'Quad.easeOut', onComplete: () => { ljud.fx('plask'); this.stank(x, y, 0xe6f3f3); } }); return true;
   }
   slutaFiska() { if (this.fisk) { this.fisk = null; this.g.last = false; } this.flot.setVisible(false); this.lina.clear(); hud.fiske(null); }
   fiskeTryck() {
@@ -274,9 +277,9 @@ export class Ute extends Phaser.Scene {
   }
   update(_, ms) {
     const dt = Math.min(.05, ms / 1000), g = this.g; if (tick(dt) && (!g.last || this.kor)) { this.klivAv(true); g.last = true; return somna(this, true); }
-    g.w.fart = 88 * fartAv() * (this.bad.i ? .5 : this.stock.bar ? .62 : 1); trottna(0); this.arbeta(dt); this.bad.uppdatera(dt); if (this.hugger) this.huggs(dt); this.roka(dt); if (this.kor) this.kor.uppdatera(dt); else g.uppdatera(dt); this.stock.uppdatera(dt); if (this.fisk) this.fiska(dt); hud.klocka();
+    g.w.fart = 88 * fartAv() * (this.bad.i ? .5 : this.stock.bar ? .62 : 1); trottna(0); this.arbeta(dt); this.bad.uppdatera(dt); if (this.hugger) this.huggs(dt); this.roka(dt); if (this.kor) this.kor.uppdatera(dt); else g.uppdatera(dt); this.stock.uppdatera(dt); this.grill.uppdatera(dt); if (this.fisk) this.fiska(dt); hud.klocka();
     const ruta = (g.x >> 6) * 1000 + (g.y >> 6); if (ruta !== this.sist) { this.sist = ruta; this.bytGrannar(); } this.malaKo(1);
-    const v = this.cameras.main.worldView, l = ljus(); this.natt.setPosition(v.x - 40, v.y - 40).setSize(v.width + 80, v.height + 80).setFillStyle(l.hex); this.lyssna(dt, l.morker); this.lykta.setPosition(g.x, g.y - 8).setAlpha(l.morker * .34); const ko = this.kor; this.stralen.setAlpha(ko ? l.morker * .5 * ko.f.lykta : 0); if (ko) this.stralen.setPosition(ko.x + Math.cos(ko.a) * 58, ko.y + Math.sin(ko.a) * 58 - 4).setRotation(ko.a).setScale(2, 1.5); for (const [f, a] of this.fonster) f.setAlpha(l.morker * a);
+    const v = this.cameras.main.worldView, l = ljus(); this.natt.setPosition(v.x - 40, v.y - 40).setSize(v.width + 80, v.height + 80).setFillStyle(l.hex); this.vadret.uppdatera(dt, v); this.lyssna(dt, l.morker); this.lykta.setPosition(g.x, g.y - 8).setAlpha(l.morker * .34); const ko = this.kor; this.stralen.setAlpha(ko ? l.morker * .5 * ko.f.lykta : 0); if (ko) this.stralen.setPosition(ko.x + Math.cos(ko.a) * 58, ko.y + Math.sin(ko.a) * 58 - 4).setRotation(ko.a).setScale(2, 1.5); for (const [f, a] of this.fonster) f.setAlpha(l.morker * a);
     const tidn = this.time.now; if (this.flagga) this.flagga.setTexture('flagga' + (Math.floor(tidn / 260) % 3));
     for (const b of this.glitter) { b.liv = (b.liv ?? Math.random()) - dt * .55; if (b.liv < 0) { b.liv = 1; const x = v.x + Math.random() * v.width | 0, y = v.y + Math.random() * v.height | 0; b.ok = arVatten(x >> 4, y >> 4) && arVatten((x >> 4) - 1, y >> 4) && arVatten((x >> 4) + 1, y >> 4); b.setPosition(x, y); } b.setAlpha(b.ok ? Math.sin(b.liv * Math.PI) * .55 : 0); }
     if (this.grindmitt) { const nara = Math.hypot(g.x - this.grindmitt[0], g.y - this.grindmitt[1]) < 46; if (nara !== this.grindnara) { if (this.grindnara !== undefined) ljud.fx('grind'); this.grindnara = nara; this.grinden.forEach((l, i) => l.forEach(b => b.setAlpha(+(nara === !!i)))); } }

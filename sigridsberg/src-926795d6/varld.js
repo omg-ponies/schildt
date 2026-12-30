@@ -47,7 +47,7 @@ export const hinderPa = (x, y) => x < 0 || y < 0 || x >= V.W || y >= V.H ? 0 : V
 export function fri(x, y) {
   if (x < 0 || y < 0 || x >= V.W || y >= V.H) return false;
   const i = y * V.W + x, h = V.hinder[i];
-  return V.sorter[V.mark[i]].gangbar && (h === 0 || V.sorter[h].gangbar) && !V.fordon.has(i);
+  return V.sorter[V.mark[i]].gangbar && (h === 0 || V.sorter[h].gangbar) && !V.fordon.has(i) && i !== V.grill;
 }
 export const dorrPa = (x, y) => V.dorrar.get(y * V.W + x);
 export const arAker = (x, y) => { const m = markPa(x, y); return (m === 13 || m === 11) && hinderPa(x, y) === 0; };
