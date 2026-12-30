@@ -21,6 +21,9 @@ export function flaggstang(f) { // 15 m i verkligheten, här nedkortad; vimpeln 
 export function elstolpe() { const b = new Bild(22, 84); b.r(9, 2, 4, 80, i => ton('#6b513c', i > 2 ? -.25 : i < 1 ? .15 : 0)); b.r(2, 8, 18, 3, '#5a4433'); for (const x of [3, 10, 17]) b.r(x, 5, 2, 3, '#dfe4e2'); return b.duk(); }
 export function brunn() { const b = new Bild(24, 24); b.oval(12, 14, 11, 9, (u, v, x, y) => (x + (y >> 2) * 3) % 6 === 0 || y % 4 === 3 ? '#5e5a55' : ton(GRA, -v * .12)); b.oval(12, 10, 10, 7, (u, v, x) => x % 5 === 4 ? '#6f5238' : '#94704b'); b.r(11, 7, 3, 2, '#3b3733'); return b.duk(); }
 export function natstolpe(t) { const b = new Bild(20, 34), c = '#8f8271'; b.r(9, 3, 3, 30, i => ton(c, i > 1 ? -.25 : 0)); if (t) { b.r(1, 4, 18, 3, c); b.r(1, 6, 18, 1, ton(c, -.3)); } return b.duk(); }
+export function stubbe() { const b = new Bild(18, 14); b.r(4, 5, 10, 8, i => ton('#6b4e38', i > 6 ? -.25 : i < 2 ? .12 : 0)); b.r(2, 11, 3, 2, '#5d4431'); b.r(13, 11, 3, 2, '#4d3828'); b.oval(8.5, 5, 5, 3, (u, v) => { const d = u * u + v * v; return d > .75 ? '#8a6240' : d > .4 && d < .52 ? '#c39b66' : '#e0bd88'; }); return b.duk(); }
+export function rok() { const b = new Bild(12, 12); b.oval(5.5, 5.5, 5.5, 5.5, (u, v, x, y) => brus(x / 3, y / 3, 4) + (1 - u * u - v * v) * .5 > .5 ? '#eceae6' : null, 150); return b.duk(); }
+export function ram() { const b = new Bild(16, 16), c = '#fff6d0'; for (const [x, y] of [[0, 0], [12, 0], [0, 15], [12, 15]]) b.r(x, y, 4, 1, c); for (const [x, y] of [[0, 0], [15, 0], [0, 12], [15, 12]]) b.r(x, y, 1, 4, c); return b.duk(); }
 export function stenbumling(w, h, c, v) { const b = new Bild(w, h); b.oval(w / 2 - .5, h / 2 - .5, w / 2 - 1, h / 2 - 1, (u, q, x, y) => { const l = -u * .4 - q * .7 + (brus(x / 3, y / 3, v) - .5) * .7; return ton(c, l > .35 ? .28 : l > -.1 ? 0 : l > -.45 ? -.2 : -.38); }); return b.kant('#4b4742').duk(); }
 
 export function fordon(namn) {
@@ -86,6 +89,8 @@ export function ikon(n) {
   else if (n === 'spade') { b.l(12, 2, 6, 8, SK, 2); b.r(11, 1, 4, 2, SK); b.m(1, 7, ['..ss....', '.ssss...', 'sssssss.', 'ssssss..', '.sssss..', '..sss...', '..s.....'], { s: ST }); }
   else if (n === 'kanna') { b.r(5, 6, 8, 8, (i, j) => ton('#5f93a8', i < 2 ? .25 : i > 5 ? -.2 : 0)); b.l(5, 11, 1, 6, '#5f93a8', 1); b.l(5, 10, 1, 5, '#7fb0c2', 1); b.r(0, 4, 3, 2, '#7fb0c2'); b.r(6, 2, 6, 1, '#3f7084'); b.r(12, 3, 1, 3, '#3f7084'); b.r(5, 3, 1, 3, '#3f7084'); }
   else if (n === 'spo') { b.l(2, 14, 13, 2, SK, 1); b.l(3, 14, 8, 8, ton(SK, -.3), 1); b.l(13, 2, 13, 11, '#e9e9e2', 1); b.r(12, 11, 3, 3, '#d8452f'); b.r(12, 11, 3, 1, '#f5f0e2'); b.oval(6, 11, 1.6, 1.6, '#5b5f63'); }
+  else if (n === 'yxa') { b.l(4, 14, 10, 4, SK, 2); b.m(7, 1, ['..sss..', '.sssss.', 'sssssss', 'ssss.ss', '.ss...s'], { s: ST }); b.r(7, 3, 1, 2, '#e4eaec'); }
+  else if (n === 'ved') { for (const [x, y] of [[4, 11], [11, 11], [7.5, 6]]) b.oval(x, y, 3.4, 3.2, (u, v) => u * u + v * v > .62 ? '#6b4a33' : u * u + v * v < .1 ? '#a5794c' : '#dcb680'); }
   else if (n === 'vaska') { b.r(3, 6, 11, 8, (i, j) => ton('#a8703f', j < 3 ? .12 : i > 8 ? -.18 : 0)); b.r(3, 9, 11, 1, '#6d4426'); b.r(7, 8, 3, 3, '#e3b93c'); b.r(6, 3, 5, 1, '#6d4426'); b.r(5, 4, 1, 2, '#6d4426'); b.r(11, 4, 1, 2, '#6d4426'); }
   else if (n.startsWith('fro-')) { const c = GRODOR[n.slice(4)].c; b.r(3, 2, 10, 13, (i, j) => j < 3 ? '#e5d6ae' : ton('#f3ead0', i > 7 ? -.1 : 0)); b.r(3, 5, 10, 1, c); b.oval(8, 10, 2.6, 2.8, c); b.r(7, 6, 1, 2, '#4f8a3a'); b.r(9, 6, 1, 2, '#74ad4b'); }
   else if (n === 'radisa') { b.oval(8, 9, 3.6, 3.6, (u, v) => ton('#d5405a', -u * .2 - v * .2)); b.r(8, 13, 1, 2, '#f1dfe0'); b.l(8, 6, 5, 2, '#4f8a3a', 1); b.l(8, 6, 11, 2, '#74ad4b', 1); b.l(8, 6, 8, 1, '#4f8a3a', 1); }

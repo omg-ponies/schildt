@@ -1,11 +1,12 @@
 // Inne i husen. Väggar, dörrar, fönster, trappor och fast inredning kommer ur paket/inne. Möblerna är påhittade.
 import { T, Bild, h2, brus, ton, rgb } from './bas.js';
 import { V } from './varld.js';
-import { tid, tick, ljus, plats } from './lage.js';
+import { L, brinner, tid, tick, ljus, plats } from './lage.js';
 import { hud } from './hud.js';
 import { Gubbe } from './gubbe.js';
 import { zooma, somna } from './gemensamt.js';
-import { MOBLER, ritaMobel, ritaFast } from './mobler.js';
+import { MOBLER, ELDSTAD, ritaMobel, ritaFast, ritaTrave, fastBild } from './mobler.js';
+import { oppnaKyl, oppnaFrys, oppnaVedbod, elda } from './forrad.js';
 
 const STIL = { // [golv, vägg, list]
   B01: ['#b98a55', '#d9d3bd', '#8fa3a0'], B02: ['#a87c4c', '#c9d2c0', '#8a9a86'], B03: ['#b48755', '#dccfb4', '#a5805a'], B04: ['#8d7355', '#a98460', '#7b5b3e'], B06: ['#8a7152', '#8f6f50', '#6b4f36'],
@@ -24,12 +25,42 @@ export class Inne extends Phaser.Scene {
     this.kod = (x, y) => p.rutor[y]?.[x] ?? 0; this.stangt = (x, y) => d.hus === 'B02' && p.rumsnummer[y]?.[x] === 4; const tr = this.tr = TRAPPA[d.hus + d.vaning];
     const fri = (x, y) => { const k = this.kod(x, y); return (k === 1 || k === 3 || k === 9 || k === 4 || k === 6 && !!tr?.pa(x, y)) && !tagen.has(y * p.bredd + x) && !this.stangt(x, y); };
     const gron = 'rum-' + n; if (!this.textures.exists(gron)) this.textures.addCanvas(gron, this.mala(stil)); this.add.image(0, -T, gron).setOrigin(0).setDepth(-5);
-    ritaFast(this, p); for (const m of this.mobler) { const k = `mob-${m.slag}-${m.w}-${m.h}`; if (!this.textures.exists(k)) this.textures.addCanvas(k, ritaMobel(m.slag, m.w, m.h)); m.b = this.add.image(m.x * T, (m.y + m.h) * T, k).setOrigin(0, 1).setDepth(m.slag === 'matta' ? -3 : (m.y + m.h) * T - 3); }
+    const fasta = ritaFast(this, p); for (const m of this.mobler) { const k = `mob-${m.slag}-${m.w}-${m.h}`; if (!this.textures.exists(k)) this.textures.addCanvas(k, ritaMobel(m.slag, m.w, m.h)); m.b = this.add.image(m.x * T, (m.y + m.h) * T, k).setOrigin(0, 1).setDepth(m.slag === 'matta' ? -3 : (m.y + m.h) * T - 3); }
+    this.sakerna(fasta);
     let x, y, rikt; if (d.ruta) [[x, y], rikt] = [d.ruta, d.rikt]; else { const r = p.dorrar.find(q => q.id === d.dorr).rutor, m = r[r.length >> 1], s = [[0, -1, 'upp'], [0, 1, 'ner'], [1, 0, 'hoger'], [-1, 0, 'vanster']].find(([a, b]) => [1, 3].includes(this.kod(m[0] + a, m[1] + b))); x = m[0] + s[0]; y = m[1] + s[1]; rikt = s[2]; }
-    this.g = new Gubbe(this, x, y, { fri, W: p.bredd, H: p.hojd, fart: 76, tryck: (a, b) => this.tryck(a, b), agera: () => this.agera() }, rikt); this.fri = fri; plats.hamta = () => ({ inne: { hus: d.hus, vaning: d.vaning, ruta: [this.g.tx, this.g.ty], rikt: this.g.rikt } }); this.start = [x, y]; this.pa = this.kod(x, y);
+    this.g = new Gubbe(this, x, y, { fri, W: p.bredd, H: p.hojd, fart: 76, tryck: (a, b) => this.tryck(a, b), agera: () => this.agera() }, rikt); this.fri = fri; plats.hamta = () => ({ inne: { hus: d.hus, vaning: d.vaning, ruta: this.bad ? [this.bad.x >> 4, this.bad.y - 2 >> 4] : [this.g.tx, this.g.ty], rikt: this.g.rikt } }); this.start = [x, y]; this.pa = this.kod(x, y);
     this.natt = this.add.rectangle(-600, -600, 2400, 2400, 0xffffff).setOrigin(0).setDepth(1e6).setBlendMode(Phaser.BlendModes.MULTIPLY);
     zooma(this); this.omstorlek(); this.cameras.main.setBackgroundColor('#1b1a22').setRoundPixels(true).fadeIn(220, 26, 36, 41);
     if (d.dorr) hud.rop(h.namn + ({ B06K: ', stallet', B06E: ', logen' }[d.hus + d.vaning] || ''), 1900, 'hus');
+  }
+  // Det man kan använda: { rutor, gor }. Eldstäderna har också bilder som byts när det brinner.
+  sakerna(fasta) {
+    this.saker = []; this.eldar = []; this.anga = []; this.bad = null; const rutor = m => { const r = []; for (let y = m.y; y < m.y + m.h; y++) for (let x = m.x; x < m.x + m.w; x++) r.push([x, y]); return r; };
+    const eld = (slag, rutor, mitt, byt) => { const e = { nyckel: `${this.d.hus}-${this.d.vaning}-${slag}`, byt, pa: null, sken: this.add.image(...mitt, 'glod').setDepth(1e6 + 1).setBlendMode(Phaser.BlendModes.ADD).setTint(0xff9a40).setAlpha(0), f: rutor[0][0] }; this.eldar.push(e); this.saker.push({ rutor, gor: () => elda(e.nyckel, ELDSTAD[slag]) }); };
+    for (const s in fasta) { const { rutor, bilder } = fasta[s], n = bilder.length; eld(s, rutor, [bilder.reduce((a, q) => a + q[2] * T + 8, 0) / n, (bilder[0][3] + 1) * T - 7], pa => { for (const [b, v] of bilder) b.setTexture(fastBild(this, s, v, true, pa)); }); }
+    for (const m of this.mobler) {
+      if (m.slag === 'ugn') { const n = 'mob-ugn-eld'; if (!this.textures.exists(n)) this.textures.addCanvas(n, ritaMobel('ugn-eld', 1, 1)); const slackt = m.b.texture.key; eld('ugn', rutor(m), [m.x * T + 8, (m.y + 1) * T - 7], pa => m.b.setTexture(pa ? n : slackt)); }
+      if (m.slag === 'kyl') this.saker.push({ rutor: rutor(m), gor: oppnaKyl }); if (m.slag === 'frys') this.saker.push({ rutor: rutor(m), gor: oppnaFrys });
+      if (m.slag === 'trave') { const rita = () => { const n = 'trave-' + Math.min(126, L.vedbod); if (!this.textures.exists(n)) this.textures.addCanvas(n, ritaTrave(m.w, L.vedbod)); m.b.setTexture(n); }; rita(); this.saker.push({ rutor: rutor(m), gor: () => oppnaVedbod(rita) }); }
+      if (m.slag === 'lave') this.saker.push({ rutor: rutor(m), gor: () => this.bada(m) });
+    }
+  }
+  sakVid(x, y) { const i = (a, b) => this.saker.find(s => s.rutor.some(r => r[0] === a && r[1] === b)); return i(x, y) || (this.fri(x, y) ? null : i(x, y + 1)); }
+  gaTillSak(s, x, y) { // närmaste fria ruta intill saken
+    const g = this.g, r = []; for (const [a, b] of s.rutor) for (const [c, e] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) if (this.fri(a + c, b + e)) r.push([Math.hypot(a + c - x, b + e - y) + Math.hypot(a + c - g.tx, b + e - g.ty) * .5, a + c, b + e, a, b]);
+    for (const [, X, Y, a, b] of r.sort((p, q) => p[0] - q[0])) if (g.gaTill(X, Y, () => { g.vand(a, b); s.gor(); })) return true; return false;
+  }
+  bada(m) {
+    if (!brinner('B09-E-ugn')) return hud.rop('Bastun är kall. Elda i ugnen först', 2400, 'bad'); const g = this.g; g.stanna(); g.last = true; this.bad = { t: 0, x: g.x, y: g.y, anga: 0 }; g.x = (m.x + m.w / 2) * T; g.y = (m.y + m.h) * T - 1; g.rikt = 'ner'; g.gang = 0; g.rita(); hud.rop('Du kastar på en skopa vatten', 2200, 'bad');
+  }
+  badar(dt) {
+    const b = this.bad; b.t += dt; b.anga -= dt; L.min += dt * 9; // en stund i bastun går fort
+    if (b.anga < 0 && b.t < 3.6) { b.anga = .11; const p = this.add.image(7.5 * T + (Math.random() - .5) * 10, 2.6 * T, 'rok').setDepth(9e5); p.liv = 0; p.sx = p.x; p.f = Math.random(); this.anga.push(p); }
+    if (b.t > 5) { this.g.x = b.x; this.g.y = b.y; this.g.last = false; this.g.rita(); this.bad = null; hud.rop('Skönt! Nu är du ren och varm', 2600, 'bad'); }
+  }
+  brinna(dt) {
+    const nu = this.time.now; for (const e of this.eldar) { const pa = brinner(e.nyckel); if (pa !== e.pa) { e.pa = pa; e.byt(pa); } e.sken.setAlpha(pa ? .5 + Math.sin(nu / 90 + e.f) * .06 + Math.sin(nu / 37) * .04 : 0).setScale(1.5 + Math.sin(nu / 130 + e.f) * .06); }
+    this.anga = this.anga.filter(p => { p.liv += dt / 2.6; if (p.liv >= 1) { p.destroy(); return false; } p.setPosition(Math.round(p.sx - p.liv * (30 + p.f * 70)), Math.round(2.6 * T - Math.sin(p.liv * 2.4) * 26 + p.f * 14)).setScale(1 + p.liv * 2.4).setAlpha(.55 * (1 - p.liv)); return true; });
   }
   omstorlek() { const c = this.cameras.main, w = this.p.bredd * T, h = this.p.hojd * T, vw = c.width / c.zoom, vh = c.height / c.zoom; c.stopFollow(); const mx = Math.max(0, (vw - w) / 2) + 24, my = Math.max(0, (vh - h) / 2) + 40; c.setBounds(-mx, -my, w + 2 * mx, h + 2 * my + 70 / c.zoom); c.centerOn(this.g.x, this.g.y); c.startFollow(this.g.s, true, .2, .2, 0, 12); }
   mala([golv, vagg, list]) {
@@ -61,11 +92,12 @@ export class Inne extends Phaser.Scene {
   sangVid(x, y) { return this.mobler.find(m => m.slag === 'sang' && this.d.hus === 'B01' && x >= m.x && x < m.x + m.w && y >= m.y - 1 && y < m.y + m.h); }
   tryck(px, py) {
     const g = this.g, x = Math.floor(px / T), y = Math.floor(py / T), s = this.sangVid(x, y); if (s) { const v = [s.x + s.w, s.y + 1]; return g.gaTill(...v, () => { g.vand(s.x, s.y + 1); this.sov(); }); }
+    const sak = this.sakVid(x, y); if (sak) return this.gaTillSak(sak, x, y);
     let m = null; if (this.fri(x, y)) m = [x, y]; else for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if (this.fri(x + a, y + c) && (!m || Math.hypot(a, c) < Math.hypot(m[0] - x, m[1] - y))) m = [x + a, y + c]; if (m) g.gaTill(...m);
   }
-  agera() { const [x, y] = this.g.fram; if (this.sangVid(x, y)) this.sov(); }
+  agera() { const [x, y] = this.g.fram; if (this.g.last) return; if (this.sangVid(x, y)) return this.sov(); this.sakVid(x, y)?.gor(); }
   update(_, ms) {
-    const dt = Math.min(.05, ms / 1000), g = this.g; if (tick(dt) && !g.last) { g.last = true; return somna(this, true); } g.uppdatera(dt); hud.klocka();
+    const dt = Math.min(.05, ms / 1000), g = this.g; if (tick(dt) && !g.last) { g.last = true; return somna(this, true); } g.uppdatera(dt); this.brinna(dt); if (this.bad) this.badar(dt); hud.klocka();
     const k = this.kod(g.tx, g.ty); if (k !== this.pa) { this.pa = k; if (k === 4) { const d = this.p.dorrar.find(d => d.slag === 'ytterdorr' && d.rutor.some(r => r[0] === g.tx && r[1] === g.ty)); if (d) this.ut(d.id); } else if (k === 6 && this.tr) this.byt(); }
     const l = ljus(), c = q => Math.round(255 - (255 - q) * .45); this.natt.setFillStyle(c(l.r) << 16 | c(l.g) << 8 | c(l.b));
   }

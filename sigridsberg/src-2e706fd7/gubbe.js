@@ -14,10 +14,10 @@ export class Gubbe {
     sc.input.keyboard.on('keydown', e => {
       if (e.repeat && !/^Arrow|^[wasd]$/i.test(e.key)) return;
       if (e.key === 'Escape' && hud.oppen()) return hud.stang(); if (e.key === 'i') return hud.vaska(); if (e.key === 'm') return hud.karta(); if (hud.oppen()) return;
-      if (/^[1-5]$/.test(e.key)) hud.valj(+e.key - 1, true); if (e.key === ' ' || e.key === 'e' || e.key === 'Enter') { this.stanna(); w.agera(); }
+      if (/^[1-6]$/.test(e.key)) hud.valj(+e.key - 1, true); if (e.key === ' ' || e.key === 'e' || e.key === 'Enter') { this.stanna(); w.agera(); }
     });
-    sc.input.on('pointerdown', p => { this.ned = { t: 0, x: p.x, y: p.y, styr: false }; });
-    sc.input.on('pointerup', p => { const n = this.ned; this.ned = null; if (!n || n.styr || hud.oppen()) return; const q = p.positionToCamera(sc.cameras.main); w.tryck(q.x, q.y); });
+    sc.input.on('pointerdown', p => { this.ned = { t: 0, x: p.x, y: p.y, styr: false }; const q = p.positionToCamera(sc.cameras.main); this.ned.jobb = !hud.oppen() && !this.last && !!w.borja?.(q.x, q.y); });
+    sc.input.on('pointerup', p => { const n = this.ned; this.ned = null; if (!n || n.styr || n.jobb || hud.oppen()) return; const q = p.positionToCamera(sc.cameras.main); w.tryck(q.x, q.y); });
     this.rita();
   }
   get tx() { return Math.floor(this.x / T); } get ty() { return Math.floor((this.y - 2) / T); }
@@ -35,7 +35,8 @@ export class Gubbe {
     if (!this.last && !hud.oppen()) {
       vx = (k.h.isDown || k.D.isDown ? 1 : 0) - (k.v.isDown || k.A.isDown ? 1 : 0); vy = (k.n.isDown || k.S.isDown ? 1 : 0) - (k.u.isDown || k.W.isDown ? 1 : 0); tangent = !!(vx || vy); if (tangent) this.stanna();
       const p = this.sc.input.activePointer, n = this.ned;
-      if (n && p.isDown) { n.t += dt; if (n.t > .24 || Math.hypot(p.x - n.x, p.y - n.y) > 26) n.styr = true; if (n.styr) { this.stanna(); const q = p.positionToCamera(this.sc.cameras.main), a = q.x - this.x, b = q.y - this.y + 6, l = Math.hypot(a, b); if (l > 9) { vx = a / l; vy = b / l; tangent = true; } } }
+      if (tangent) this.w.avbryt?.(); if (n?.jobb) { if (p.isDown) { const q = p.positionToCamera(this.sc.cameras.main); this.w.dra(q.x, q.y); } }
+      else if (n && p.isDown) { n.t += dt; if (n.t > .24 || Math.hypot(p.x - n.x, p.y - n.y) > 26) n.styr = true; if (n.styr) { this.stanna(); const q = p.positionToCamera(this.sc.cameras.main), a = q.x - this.x, b = q.y - this.y + 6, l = Math.hypot(a, b); if (l > 9) { vx = a / l; vy = b / l; tangent = true; } } }
       if (this.vag) {
         let rest = fart * dt * (this.snabb ? 1.8 : 1); while (this.vag && rest > 0) { const [a, b] = this.vag[0], X = a * T + 8, Y = b * T + 11, d = Math.hypot(X - this.x, Y - this.y); if (d <= rest) { this.x = X; this.y = Y; rest -= d; this.vag.shift(); if (!this.vag.length) { const s = this.sen; this.vag = null; this.sen = null; this.gang = 0; s?.(); } } else { this.sikta(X - this.x, Y - this.y); this.x += (X - this.x) / d * rest; this.y += (Y - this.y) / d * rest; rest = 0; this.gang += dt; } }
         this.rita(); return;

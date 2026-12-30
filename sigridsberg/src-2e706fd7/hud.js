@@ -3,7 +3,7 @@ import { text, rader } from './text.js';
 import { ikon, GRODOR, FISKAR } from './saker.js';
 import { kartikon, visaKarta } from './karta.js';
 import { L, VERKTYG, klocka, tid, borjaOm } from './lage.js';
-const $ = i => document.getElementById(i), NAMN = { hand: 'Handen', spade: 'Spaden', kanna: 'Vattenkannan', spo: 'Fiskespöt' };
+const $ = i => document.getElementById(i), NAMN = { hand: 'Handen', spade: 'Spaden', kanna: 'Vattenkannan', spo: 'Fiskespöt', yxa: 'Yxan' };
 const bild = (n, k = 3) => { const c = ikon(n); c.className = 'i'; c.style.width = c.style.height = 16 * k + 'px'; return c; };
 let forra = '';
 export const hud = {
@@ -42,10 +42,12 @@ export const hud = {
     if (hud.oppen()) return hud.stang();
     const g = document.createElement('div'); g.className = 'rader';
     for (const k in L.vaska) if (L.vaska[k]) g.append(bild(k, 2), text(GRODOR[k].namn, 2), text(L.vaska[k], 2));
-    for (const k in L.fangst) g.append(bild(k, 2), text(FISKAR[k].namn, 2), text(L.fangst[k].n + (k === 'stovel' ? '' : ' (' + L.fangst[k].cm + ' cm)'), 2));
+    if (L.ved) g.append(bild('ved', 2), text('Ved', 2), text(L.ved, 2));
+    for (const k in L.fisk) if (L.fisk[k]) g.append(bild(k, 2), text(FISKAR[k].namn, 2), text(L.fisk[k] + (k === 'stovel' ? '' : ' (' + L.rekord[k] + ' cm)'), 2));
     const f = document.createElement('div'); f.className = 'rader'; for (const k in GRODOR) f.append(bild('fro-' + k, 2), text(GRODOR[k].namn, 2), text(L.fro[k] || 0, 2));
     hud.ruta([text('Väskan', 3), g.children.length ? g : text('Inget skördat eller fångat än', 2), text('Frön', 3), f], [['Stäng'], ['Börja om', () => hud.ruta([rader('Börja om från dag 1? Allt sparat försvinner.', 2)], [['Nej'], ['Ja', () => { borjaOm(); location.reload(); }]])]]);
   },
+  tips(k, s) { if (L.tips[k]) return; L.tips[k] = 1; hud.rop(s, 5200, 'tips'); }, // sägs bara första gången
   fiske(f) {
     const e = $('fiske'); if (!f) { e.hidden = true; e.replaceChildren(); return; }
     if (e.hidden) { e.hidden = false; const l = document.createElement('div'); l.className = 'lina'; const s = document.createElement('div'); s.className = 'spann'; s.append(document.createElement('i')); const t = document.createElement('div'); t.className = 'tx'; e.replaceChildren(t, l, s); }
