@@ -1,6 +1,6 @@
 // Kartan över hela gården. Tryck på ett hus eller en plats, så går gubben dit.
 import { Bild, h2 } from './bas.js';
-import { V, fri, markPa, hinderPa } from './varld.js';
+import { V, fri, synPa as markPa, hinderPa } from './varld.js';
 import { text } from './text.js';
 import { hud } from './hud.js';
 import { T } from './bas.js';

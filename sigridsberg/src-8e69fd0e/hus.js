@@ -31,9 +31,9 @@ function skorsten(b, x, y, w, h, huv = '#35333a') {
 const YTOR = {
   tegel: (c, lav = .16) => (u, v) => {
     const a = Math.floor(u / 5), k = Math.floor(v / 4), n = h2(a, k, 17), mu = u - a * 5, mv = v - k * 4;
-    if (mu >= 4) return ton(c, -.42);
-    const p = h2(Math.floor(u), Math.floor(v), 5), g = ton(c, (mv < 1 ? -.2 : mv < 2 ? .14 : 0) + (h2(a, k, 23) - .5) * .34);
-    if (n < lav * 1.7 && brus(u / 11, v / 13, 19) > .4 && p < .7) return mix(g, '#c6c4ba', .58); // grå lav i sjok
+    const lavad = brus(a / 2.4, k / 2.4, 19) * .45 + h2(a, k, 29) * .75 > .95 - lav * .6; // hela pannor grånar, lite i klungor
+    const p = h2(Math.floor(u), Math.floor(v), 5), g = ton(c, (mu >= 4 ? -.34 : 0) + (mv < 1 ? -.27 : mv < 2 ? .15 : 0) + (h2(a, k, 23) - .5) * .34);
+    if (lavad && p < .86) return mix(g, '#c6c4ba', .3 + n * .3);
     return p < .3 && brus(u / 6, v / 8, 27) > .74 ? mix(g, '#a89c55', .5) : g; // lite gul
   },
   papp: c => (u, v) => { const a = Math.floor(u / 4), n = h2(a, Math.floor((v + (a & 1) * 3) / 6), 9); return ton(c, (u - a * 4 >= 3 ? -.13 : 0) + (n - .5) * .16 + (brus(u / 8, v / 9, 6) - .5) * .2); },

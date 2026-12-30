@@ -1,6 +1,6 @@
 // Fyrhjulingen och åkgräsklipparen: hur de ser ut, hur de körs, och gräset man klipper.
 import { T, Bild, ton, klam, h2, rgb } from './bas.js';
-import { V, fri, markPa, satFordon } from './varld.js';
+import { V, fri, markPa, synPa, satFordon } from './varld.js';
 import { hittaVag } from './vag.js';
 import { typVid } from './mark.js';
 import { L } from './lage.js';
@@ -105,9 +105,9 @@ export class Fordon {
 const RAND = [rgb('#abdb78'), rgb('#90c95f')], BIT = 256;
 export class Klipp {
   constructor(sc) { this.sc = sc; this.bitar = new Map(); this.dag = 0; }
-  static gar(x, y) { return markPa(x, y) === 3 && fri(x, y); }
+  static gar(x, y) { return synPa(x, y) === 3 && fri(x, y); }
   andel() { // hur mycket av den gräsmatta som går att nå som är klippt
-    if (!this.alla) { this.alla = new Set(); const f = V.objekt.foremal.find(f => f.id === 'K04'), sett = new Uint8Array(V.W * V.H), ko = [f.y * V.W + f.x]; sett[ko[0]] = 1; while (ko.length) { const i = ko.pop(), x = i % V.W, y = i / V.W | 0; if (markPa(x, y) === 3) this.alla.add(i); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b, k = Y * V.W + X; if (X >= 0 && Y >= 0 && X < V.W && Y < V.H && !sett[k] && korbar(X, Y)) { sett[k] = 1; ko.push(k); } } } this.n = 0; for (const k in L.klippt) if (this.alla.has(+k)) this.n++; }
+    if (!this.alla) { this.alla = new Set(); const f = V.objekt.foremal.find(f => f.id === 'K04'), sett = new Uint8Array(V.W * V.H), ko = [f.y * V.W + f.x]; sett[ko[0]] = 1; while (ko.length) { const i = ko.pop(), x = i % V.W, y = i / V.W | 0; if (synPa(x, y) === 3) this.alla.add(i); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b, k = Y * V.W + X; if (X >= 0 && Y >= 0 && X < V.W && Y < V.H && !sett[k] && korbar(X, Y)) { sett[k] = 1; ko.push(k); } } } this.n = 0; for (const k in L.klippt) if (this.alla.has(+k)) this.n++; }
     const p = this.n / this.alla.size * 100; return p > 98.5 ? 100 : Math.floor(p);
   }
   klipp(x, y, a) {

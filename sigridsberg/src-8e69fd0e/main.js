@@ -27,7 +27,7 @@ class Borjan extends Phaser.Scene {
     const fanns = ladda(); satFordon(L.fordon, L.kor); hud.start(); document.getElementById('laddar').remove();
     hud.var = () => { const u = this.scene.get('ute'), i = inne && this.scene.isActive('inne') && this.scene.get('inne'); if (i) return [null, V.objekt.hus.find(h => h.id === i.d.hus).dorrar[0].ruta]; return u?.g && (!u.g.last || u.kor) ? [u, [u.g.tx, u.g.ty]] : null; };
     addEventListener('pagehide', spara); document.addEventListener('visibilitychange', () => document.hidden && spara()); setInterval(spara, 5000);
-    const p = L.plats; if (fanns && p?.ute && fri(...p.ute.ruta)) this.scene.start('ute', p.ute); else if (fanns && inne) this.scene.start('inne', p?.inne || SANGEN); else if (fanns) this.scene.start('ute', vidDorren()); else { this.scene.start('ute', {}); hud.rop('Sigridsberg', 4200); hud.rop(matchMedia('(pointer: coarse)').matches ? 'Tryck dit du vill gå, eller håll fingret nere' : 'Gå med pilarna eller tryck dit du vill. Mellanslag använder det du håller i', 6500); }
+    const p = L.plats; if (fanns && p?.ute && fri(...p.ute.ruta)) this.scene.start('ute', p.ute); else if (fanns && inne) this.scene.start('inne', p?.inne || SANGEN); else if (fanns) this.scene.start('ute', vidDorren()); else { L.tips['hus-B01'] = 1; this.scene.start('ute', vidDorren()); hud.rop('Sigridsberg', 4200); hud.rop(matchMedia('(pointer: coarse)').matches ? 'Tryck dit du vill gå, eller håll fingret nere' : 'Gå med pilarna eller tryck dit du vill. Mellanslag använder det du håller i', 6500); }
   }
 }
 function fel(s) { const e = document.getElementById('laddar'); if (e) e.textContent = s; }

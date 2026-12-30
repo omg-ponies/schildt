@@ -1,19 +1,7 @@
 // Allt smått: murar, stängsel, stolpar, fordon, gubben, grödor, fiskar och ikoner.
-import { Bild, T, h2, brus, ton, mix, stenar } from './bas.js';
+import { Bild, T, h2, brus, ton, mix } from './bas.js';
 
 const GRA = '#8d877e';
-export function mur(v, hog, sida) { // en ruta kallmur: runda stenar, krönet ljusare än framsidan
-  const H = 16 + hog, b = new Bild(T, H), [v0, v1] = sida ? [2, 13] : [0, 15], topp = sida ? 16 : 11;
-  b.r(0, 0, T, H, (i, j) => {
-    if (!sida && j < 5 + h2(i >> 2, v, 3) * 2.4) return null; if (sida && (i < v0 + h2(j >> 2, v, 5) * 2 || i > v1 - h2(j >> 2, v, 6) * 2)) return null;
-    const [d, n] = stenar(i + v * 16, j + v * 7, 61, 5.6), fram = !sida && j > topp; return d < .9 ? ton(GRA, fram ? -.55 : -.42) : ton(n > .86 ? '#a3a084' : GRA, (n - .5) * .5 + (fram ? -.2 : .12) - (j > H - 3 ? .2 : 0));
-  }); return b.duk();
-}
-export function stangsel(sida) {
-  const b = new Bild(T, 20), c = '#8a755c'; if (sida) { b.r(7, 0, 2, 20, c); b.r(7, 4, 1, 16, ton(c, .2)); for (let y = 2; y < 20; y += 4) b.r(6, y, 1, 1, '#c9c9c4'); return b.duk(); }
-  for (let x = 0; x < T; x++) for (let y = 7; y < 18; y++) if (x % 3 === 0 || y % 3 === 1) b.p(x, y, '#b9bbb6', 190); b.r(2, 4, 2, 16, c); b.r(3, 4, 1, 16, ton(c, -.25)); return b.duk();
-}
-export function grind() { const b = new Bild(T, 20), c = '#d2c19b'; b.r(0, 6, T, 2, c); b.r(0, 15, T, 2, ton(c, -.15)); for (let x = 1; x < T; x += 4) b.r(x, 5, 2, 13, ton(c, x > 8 ? -.1 : 0)); return b.kant('#6d5a3c').duk(); }
 export function flaggstang(f) { // 15 m i verkligheten, här nedkortad; vimpeln vajar i två lägen
   const b = new Bild(48, 118); b.r(6, 4, 2, 112, (i) => i ? '#b9b9b4' : '#f0efe8'); b.oval(7, 3, 2, 2, '#e3b93c'); b.r(3, 113, 8, 4, '#77736c');
   for (let i = 0; i < 36; i++) { const y = 9 + Math.round(Math.sin(i / 6 + f * 1.8) * 1.6), h = Math.max(1, Math.round(7 * (1 - i / 38))); b.r(8 + i, y, 1, h, '#2f62a6'); b.r(8 + i, y + (h >> 1), 1, Math.max(1, h / 3 | 0), '#efc53a'); } return b.duk();

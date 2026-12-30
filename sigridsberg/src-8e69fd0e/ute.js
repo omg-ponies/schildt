@@ -1,6 +1,6 @@
 // Gården ute.
-import { T, Bild, h2, klam } from './bas.js';
-import { V, harInne, fri, markPa, hinderPa, dorrPa, arAker, arVatten } from './varld.js';
+import { T, Bild, h2, klam, ton, brus } from './bas.js';
+import { V, harInne, fri, markPa, synPa, hinderPa, dorrPa, arAker, arVatten } from './varld.js';
 import { malaBit, BIT, PX } from './mark.js';
 import { malaTrad, malaSnar, tradmatt } from './trad.js';
 import * as S from './saker.js';
@@ -11,6 +11,7 @@ import { text } from './text.js';
 import { Gubbe } from './gubbe.js';
 import { zooma, somna } from './gemensamt.js';
 import { ljud } from './ljud.js';
+import { murlinje, stangsellinje, grindlinje } from './linjer.js';
 import { Fordon, Klipp, FORDON } from './kora.js';
 const { GRODOR, FISKAR } = S, NATT = 1e6, SKORSTEN = [['B01', 61, -50], ['B02', 40, 15], ['B03', 97, -58], ['B09', 25, -47]], LYSER = new Set(['B01', 'B02', 'B03']);
 const MOT = { ner: 'upp', upp: 'ner', hoger: 'vanster', vanster: 'hoger' };
@@ -23,7 +24,7 @@ export class Ute extends Phaser.Scene {
     (this.rutnat.get(k) || this.rutnat.set(k, []).get(k)).push(b); if (hog) b.hog = true; return b;
   }
   create(data) {
-    this.rutnat = new Map(); this.bitar = new Map(); this.ko = []; this.tanda = new Set(); this.akrar = new Map(); this.fisk = null; this.kon = []; this.vila = 0; this.hugger = null; this.fordon = {}; this.kor = null; this.klipp = new Klipp(this); this.hor = { t: 0, vatten: 0, skog: 0 };
+    this.rutnat = new Map(); this.bitar = new Map(); this.ko = []; this.tanda = new Set(); this.akrar = new Map(); this.fisk = null; this.kon = []; this.vila = 0; this.hugger = null; this.fordon = {}; this.kor = null; this.grindnara = undefined; this.klipp = new Klipp(this); this.hor = { t: 0, vatten: 0, skog: 0 };
     this.husen(); this.traden(); this.sakerna();
     this.glitter = Array.from({ length: 26 }, () => this.add.image(0, 0, this.lagg('glitter', () => new Bild(7, 1).r(0, 0, 7, 1, '#d8eef0', 150).r(2, 0, 3, 1, '#ffffff').duk())).setDepth(-3).setAlpha(0));
     this.natt = this.add.rectangle(0, 0, 10, 10, 0xffffff).setOrigin(0).setDepth(NATT).setBlendMode(Phaser.BlendModes.MULTIPLY);
@@ -55,8 +56,10 @@ export class Ute extends Phaser.Scene {
           (this.fonster ||= []).push([f, .85], [g, .4]);
         }
       });
+      if (h.id === 'B08') this.still(h.x * T - 14, h.y * T + 4, this.lagg('altan', () => new Bild(18, h.h * T).r(0, 0, 18, h.h * T, (i, j) => j > h.h * T - 4 ? (j > h.h * T - 2 ? '#4f4a43' : '#7d766b') : i % 4 === 3 ? '#8d867b' : ton('#b8b2a5', (h2(i >> 2, j / 37 | 0, 5) - .5) * .22 + (i > 13 ? -.18 : 0))).duk()), -1.3, 0, 0); // trädäcket längs gaveln, efter B08_vanster
+      if (h.id === 'B05') this.still(h.x * T, h.y * T, this.lagg('golv', () => new Bild(h.w * T, h.h * T + 3).r(0, 0, h.w * T, h.h * T + 3, (i, j) => { const n = h.h * T + 3 - j; return n < 4 && h2(i >> 1, n, 8) > n / 4 ? null : ton('#a08c68', -.52 + Math.max(0, 14 - n) * .024 + (brus(i / 6, j / 4, 9) - .5) * .2); }).duk()), -1.3, 0, 0); // jordgolvet i skuggan under carporten
       for (const d of h.dorrar) { // en trampsten utanför dörrar på gavlar och baksidor, som annars inte syns från söder
-        if (d.vetter === 'ner') continue; const [x, y] = d.utanfor, sid = d.vetter !== 'upp'; this.still(x * T + 8, y * T + (sid ? 9 : 11), this.lagg('troskel' + sid, () => sid ? S.stenbumling(11, 14, '#b3aca0', 3) : S.stenbumling(17, 8, '#b3aca0', 4)), -1.2, .5, .5);
+        if (d.vetter === 'ner') continue; const [x, y] = d.utanfor, sid = d.vetter !== 'upp'; if (h.id !== 'B08') this.still(x * T + 8, y * T + (sid ? 9 : 11), this.lagg('troskel' + sid, () => sid ? S.stenbumling(11, 14, '#b3aca0', 3) : S.stenbumling(17, 8, '#b3aca0', 4)), -1.2, .5, .5);
         if (sid) this.still(x * T + (d.vetter === 'hoger' ? 1 : 15), y * T + 14, this.lagg('dorrblad' + h.id, () => new Bild(3, 24).r(0, 0, 3, 24, (i, j) => i === 1 ? h.farger.dorr : '#3b2a25').duk()), y * T + 4, .5, 1);
       }
     }
@@ -69,15 +72,15 @@ export class Ute extends Phaser.Scene {
     }
     // småväxt i skogsmarken, aldrig på öppen mark
     for (let v = 0; v < 4; v++) this.lagg('snar' + v, () => malaSnar(v));
-    for (let y = 1; y < V.H; y++) for (let x = 0; x < V.W; x++) if (markPa(x, y) === 5 && !hinderPa(x, y) && markPa(x, y - 1) === 5 && !dorrPa(x, y - 1) && h2(x, y, 77) < .085) { const r = h2(x, y, 78); this.still(x * T + 8 + (h2(x, y, 79) - .5) * 8, y * T + 14, 'snar' + (r < .4 ? 0 : r < .7 ? 1 : r < .9 ? 2 : 3)); }
+    for (let y = 1; y < V.H; y++) for (let x = 0; x < V.W; x++) if (synPa(x, y) === 5 && !hinderPa(x, y) && markPa(x, y - 1) === 5 && !dorrPa(x, y - 1) && h2(x, y, 77) < .085) { const r = h2(x, y, 78); this.still(x * T + 8 + (h2(x, y, 79) - .5) * 8, y * T + 14, 'snar' + (r < .4 ? 0 : r < .7 ? 1 : r < .9 ? 2 : 3)); }
   }
   sakerna() {
-    const F = V.objekt.foremal, hojd = new Map(); this.namn = new Map();
-    for (const f of F) for (const [x, y] of f.rutor || [[f.x, f.y]]) { this.namn.set(y * V.W + x, f.namn); hojd.set(y * V.W + x, f.hojd_m); }
-    for (let y = 0; y < V.H; y++) for (let x = 0; x < V.W; x++) {
-      const h = hinderPa(x, y), i = y * V.W + x, X = x * T, Y = (y + 1) * T; if (h < 21 || h > 23) continue; const lik = (a, b) => hinderPa(a, b) === h, sida = !lik(x - 1, y) && !lik(x + 1, y) && (lik(x, y - 1) || lik(x, y + 1));
-      if (h === 21) { const u = Math.round(4 + (hojd.get(i) || .6) * 8), v = (x * 3 + y * 5) % 4; this.still(X, Y, this.lagg(`mur-${u}-${sida}-${v}`, () => S.mur(v, u, sida)), Y, 0); }
-      else if (h === 22) this.still(X, Y, this.lagg('stangsel' + sida, () => S.stangsel(sida)), Y, 0); else this.still(X, Y, this.lagg('grind', S.grind), Y - 9, 0);
+    const F = V.objekt.foremal; this.namn = new Map(); this.grinden = [[], []];
+    for (const f of F) {
+      for (const [x, y] of f.rutor || [[f.x, f.y]]) this.namn.set(y * V.W + x, f.namn); if (!['mur', 'stangsel', 'grind'].includes(f.typ)) continue;
+      const satt = (l, n, djup) => l.map((d, i) => this.still(d.x, d.y, this.lagg(`${f.id}-${n}-${i}`, () => d.duk), djup ?? d.djup, 0));
+      if (f.typ === 'mur') { const [m, sk] = murlinje(f.rutor, f.hojd_m || .6); satt(m, 'm'); satt(sk, 's', -1.5); }
+      else if (f.typ === 'stangsel') satt(stangsellinje(f.rutor), 'n'); else { this.grinden = [satt(grindlinje(f.rutor, false), 'g'), satt(grindlinje(f.rutor, true), 'o')]; this.grindmitt = [f.x * T + 32, f.y * T + 16]; }
     }
     for (const f of F) {
       const x = f.x * T + 8, y = f.y * T + 14; let b;
@@ -133,8 +136,14 @@ export class Ute extends Phaser.Scene {
   korTryck(px, py) { if (this.kor.nara(px, py)) return this.klivAv(); this.korTill(Math.floor(px / T), Math.floor(py / T)); }
   korTill(x, y) { let m = null; for (let d = 0; d < 6 && !m; d++) for (let a = -d; a <= d; a++) for (let c = -d; c <= d; c++) if (Math.max(Math.abs(a), Math.abs(c)) === d && fri(x + a, y + c) && markPa(x + a, y + c) !== 9 && (!m || Math.hypot(a, c) < Math.hypot(m[0] - x, m[1] - y))) m = [x + a, y + c]; if (m && this.kor.till(...m)) this.mark(...m); else hud.rop('Dit går det inte att köra', 1700, 'kor'); }
   lyssna(dt, morker) { // hur nära vattnet och skogen man är
-    const h = this.hor, g = this.g; if ((h.t -= dt) < 0) { h.t = .5; let v = 99, s = 0; for (let y = -26; y <= 26; y += 2) for (let x = -26; x <= 26; x += 2) { const m = markPa(g.tx + x, g.ty + y), d = Math.hypot(x, y); if ((m === 1 || m === 2) && g.tx + x >= 0 && g.ty + y >= 0 && d < v) v = d; if (m === 5 && d < 12) s++; } h.vatten = klam(1 - v / 26, 0, 1); h.skog = klam(s / 70, 0, 1); }
+    const h = this.hor, g = this.g; if ((h.t -= dt) < 0) { h.t = .5; let v = 99, s = 0; for (let y = -26; y <= 26; y += 2) for (let x = -26; x <= 26; x += 2) { const m = markPa(g.tx + x, g.ty + y), d = Math.hypot(x, y); if ((m === 1 || m === 2) && g.tx + x >= 0 && g.ty + y >= 0 && d < v) v = d; if (m === 5 && d < 12) s++; } h.vatten = klam(1 - v / 26, 0, 1); h.skog = klam(s / 70, 0, 1); this.kannIgen(); }
     ljud.varld({ ute: true, vatten: h.vatten, skog: h.skog, morker, motor: !!this.kor });
+  }
+  kannIgen() { // första gången man kommer fram: husets namn, eller vad man kan göra här. En sak i taget
+    const g = this.g, nu = this.time.now; if (hud.oppen() || this.fisk || this.hugger || nu < (this.tipsNast || 0)) return; const sag = (k, s, ms) => { if (L.tips[k]) return false; L.tips[k] = 1; this.tipsNast = nu + ms + 600; hud.rop(s, ms, 'tips'); return true; };
+    for (const h of V.objekt.hus) if (Math.hypot(Math.max(h.x - g.tx, 0, g.tx - h.x - h.w + 1), Math.max(h.y - g.ty, 0, g.ty - h.y - h.h + 1)) < 4.5 && sag('hus-' + h.id, h.namn, 2600)) return; if (this.kor) return;
+    const nara = id => { const f = this.fordon[id]; return f && Math.hypot(f.x - g.x, f.y - g.y) < 78; }; if (nara('K01') && sag('fyrhjuling', 'Tryck på fyrhjulingen så får du köra', 4600) || nara('K04') && sag('klippare', 'Tryck på åkgräsklipparen och klipp gräsmattan', 4600)) return;
+    if (markPa(g.tx, g.ty) === 9) sag('brygga', 'Ta fiskespöet och tryck på vattnet', 4600); else if (arAker(g.tx, g.ty) && !Object.keys(L.akrar).length) sag('aker', 'Här går det att odla. Gräv med spaden, så och vattna', 5200);
   }
   // ---- att göra saker ----
   // Odla: tryck på en ruta eller dra över flera, så arbetar gubben sig igenom dem i tur och ordning.
@@ -252,6 +261,7 @@ export class Ute extends Phaser.Scene {
     const v = this.cameras.main.worldView, l = ljus(); this.natt.setPosition(v.x - 40, v.y - 40).setSize(v.width + 80, v.height + 80).setFillStyle(l.hex); this.lyssna(dt, l.morker); this.lykta.setPosition(g.x, g.y - 8).setAlpha(l.morker * .34); const ko = this.kor; this.stralen.setAlpha(ko ? l.morker * .5 * ko.f.lykta : 0); if (ko) this.stralen.setPosition(ko.x + Math.cos(ko.a) * 58, ko.y + Math.sin(ko.a) * 58 - 4).setRotation(ko.a).setScale(2, 1.5); for (const [f, a] of this.fonster) f.setAlpha(l.morker * a);
     const tidn = this.time.now; if (this.flagga) this.flagga.setTexture('flagga' + (Math.floor(tidn / 260) % 3));
     for (const b of this.glitter) { b.liv = (b.liv ?? Math.random()) - dt * .55; if (b.liv < 0) { b.liv = 1; const x = v.x + Math.random() * v.width | 0, y = v.y + Math.random() * v.height | 0; b.ok = arVatten(x >> 4, y >> 4) && arVatten((x >> 4) - 1, y >> 4) && arVatten((x >> 4) + 1, y >> 4); b.setPosition(x, y); } b.setAlpha(b.ok ? Math.sin(b.liv * Math.PI) * .55 : 0); }
+    if (this.grindmitt) { const nara = Math.hypot(g.x - this.grindmitt[0], g.y - this.grindmitt[1]) < 46; if (nara !== this.grindnara) { if (this.grindnara !== undefined) ljud.fx('grind'); this.grindnara = nara; this.grinden.forEach((l, i) => l.forEach(b => b.setAlpha(+(nara === !!i)))); } }
     // det som skymmer gubben blir genomskinligt
     for (const k of this.tanda) for (const b of this.rutnat.get(k) || []) if (b.hog) { const w = b.displayWidth, x = b.x - w * b.originX, over = b.depth > g.y && g.x > x + 4 && g.x < x + w - 4 && g.y - 4 > b.y - b.height && g.y - 20 < b.y; const m = over ? .42 : 1; if (b.alpha !== m) b.setAlpha(Math.abs(b.alpha - m) < .06 ? m : b.alpha + (m - b.alpha) * Math.min(1, dt * 11)); }
   }

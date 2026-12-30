@@ -1,6 +1,6 @@
 // Marken målas i bitar om 16 x 16 rutor, först när kameran närmar sig dem.
 import { T, h2, brus, rgb, mix, ton, klam, raster } from './bas.js';
-import { V, markPa } from './varld.js';
+import { V, synPa as markPa } from './varld.js';
 export const BIT = 16, PX = BIT * T;
 const HARD = new Set([9, 11]);
 
